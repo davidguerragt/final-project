@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountType {
+  CASH
+  BANK
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+  BOTH
+}
+
+enum BudgetPeriod {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum NotificationType {
+  BUDGET_LIMIT_REACHED
+}
+
+model User {
+  id            String         @id
+  email         String         @unique
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  profile       Profile?
+  accounts      Account[]
+  categories    Category[]
+  budgets       Budget[]
+  notifications Notification[]
+}
+
+model Profile {
+  userId    String   @id
+  firstName String   @default("")
+  lastName  String   @default("")
+  phone     String?
+  address   String?
+  language  String   @default("en")
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                     String        @id @default(uuid()) @db.Uuid
+  userId                 String
+  name                   String
+  type                   AccountType
+  initialBalanceMinor    BigInt        @default(0)
+  currencyCode           String        @default("USD") @db.Char(3)
+  bankName               String?
+  createdAt              DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime      @updatedAt @db.Timestamptz(3)
+  user                   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions           Transaction[]
+
+  @@index([userId, createdAt])
+}
+
+model Category {
+  id           String          @id @default(uuid()) @db.Uuid
+  userId       String
+  name         String
+  type         CategoryType    @default(BOTH)
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Transaction {
+  id          String          @id @default(uuid()) @db.Uuid
+  accountId   String          @db.Uuid
+  categoryId  String          @db.Uuid
+  type        TransactionType
+  amountMinor BigInt
+  date        DateTime        @db.Timestamptz(3)
+  description String          @default("")
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+  account     Account         @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category    Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, date])
+  @@index([categoryId, date])
+}
+
+model Budget {
+  id            String       @id @default(uuid()) @db.Uuid
+  userId        String
+  categoryId    String       @db.Uuid
+  limitMinor    BigInt
+  period        BudgetPeriod
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @db.Timestamptz(3)
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category      Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, categoryId, period])
+  @@index([userId])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  metadata  Json             @default("{}")
+  dedupeKey String           @unique
+  readAt    DateTime?        @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}

@@ -26,6 +26,9 @@ doc/api/
 
 .flutter-plugins
 .flutter-plugins-dependencies
+functions/node_modules/
+functions/lib/
+functions/coverage/
 
 # IDE files
 .idea/

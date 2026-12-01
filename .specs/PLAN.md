@@ -16,6 +16,7 @@
 * Implementación de la API REST/GraphQL.
 * Configuración de la base de datos y repositorios.
 * Desarrollo de la lógica de negocio y servicios.
+* Configuración de scripts de inicialización.
 
 ### 1.4. Fase 4 - Generación del Servidor MCP del Proyecto
 * Implementación del protocolo MCP.

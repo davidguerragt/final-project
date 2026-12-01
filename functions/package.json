@@ -1,0 +1,33 @@
+{
+  "name": "final-project-functions",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "test": "vitest run",
+    "seed": "tsx prisma/seed.ts",
+    "emulate": "npm run build && firebase emulators:start --only functions"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "fastify": "^5.6.1",
+    "firebase-admin": "14.5.1",
+    "firebase-functions": "7.4.0",
+    "pg": "^8.16.3",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.5",
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.15.30",
+    "dotenv": "^16.6.1",
+    "prisma": "7.10.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.4"
+  }
+}

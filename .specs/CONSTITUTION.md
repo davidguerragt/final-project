@@ -121,6 +121,14 @@ src/
 * Toda comunicación con la base de datos debe realizarse a través de un ORM tipado (ej. Prisma o Drizzle).
 * Los endpoints deben retornar estructuras estandarizadas `{ success: boolean, data?: T, error?: ErrorDetail }`.
 
+### 3.4. Base de Datos y ORM (persistencia)
+* **ORM:** Prisma o Drizzle (elegir uno y mantener consistencia).
+* **Migraciones:** Todas las migraciones deben ser versionadas y revisadas antes de aplicarlas en producción.
+* **Seguridad:** Evitar inyecciones SQL y validar todas las entradas de usuario antes de interactuar con la base de datos.
+* **Motor de base de datos:** PostgreSQL en Firebase.
+* **Estructura de la base de datos:** Normalizada y documentada, con relaciones claras entre tablas y restricciones adecuadas.
+* **Scripts de inicialización:** Mantener scripts para poblar la base de datos con datos de prueba y datos iniciales necesarios para el funcionamiento del sistema.
+
 ---
 
 ## 4. Agente de IA y Model Context Protocol (MCP)
