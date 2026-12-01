@@ -12,6 +12,10 @@ String authFailureMessage(BuildContext context, AuthFailure failure) {
     AuthFailure.invalidEmail => localizations.invalidEmail,
     AuthFailure.weakPassword => localizations.weakPassword,
     AuthFailure.wrongCredentials => localizations.wrongCredentials,
+    AuthFailure.currentPasswordRequired =>
+      localizations.currentPasswordRequired,
+    AuthFailure.requiresRecentLogin => localizations.reauthenticationRequired,
+    AuthFailure.invalidDisplayName => localizations.nameRequired,
     AuthFailure.tooManyRequests => localizations.tooManyRequests,
     AuthFailure.network => localizations.networkError,
     AuthFailure.unknown => localizations.genericAuthError,

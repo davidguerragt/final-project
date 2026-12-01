@@ -11,6 +11,7 @@ import '../../features/finance/presentation/accounts_page.dart';
 import '../../features/finance/presentation/budgets_page.dart';
 import '../../features/finance/presentation/categories_page.dart';
 import '../../features/finance/presentation/transactions_page.dart';
+import '../../features/profile/presentation/profile_page.dart';
 import 'auth_router_refresh.dart';
 
 part 'app_router.g.dart';
@@ -67,6 +68,10 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: '/budgets',
         builder: (context, state) => const BudgetsPage(),
+      ),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const ProfilePage(),
       ),
     ],
   );

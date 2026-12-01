@@ -49,7 +49,7 @@ class SecureFinanceRepository implements FinanceRepository {
         return const Left(FinanceFailure.invalidStoredData);
       }
 
-      return Right(FinanceSnapshot.fromJson(decoded));
+      return Right(FinanceSnapshot.fromStoredJson(decoded));
     } on PlatformException {
       return const Left(FinanceFailure.storageUnavailable);
     } on FormatException {

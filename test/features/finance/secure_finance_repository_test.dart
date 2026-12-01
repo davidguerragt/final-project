@@ -280,7 +280,7 @@ void main() {
 
   test('snapshot rejects unsupported schema versions', () {
     expect(
-      () => FinanceSnapshot.fromJson({'schemaVersion': 2}),
+      () => FinanceSnapshot.fromStoredJson({'schemaVersion': 2}),
       throwsFormatException,
     );
   });

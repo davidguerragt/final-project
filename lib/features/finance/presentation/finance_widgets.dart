@@ -102,6 +102,11 @@ class FinanceScaffold extends ConsumerWidget {
         title: Text(title),
         actions: [
           IconButton(
+            tooltip: localizations.profile,
+            onPressed: () => context.go('/profile'),
+            icon: const Icon(Icons.person_outline),
+          ),
+          IconButton(
             tooltip: localizations.signOut,
             onPressed: () async {
               final failure = await ref

@@ -131,5 +131,23 @@
       "start": {},
       "end": {}
     }
-  }
+  },
+  "profile": "Profile",
+  "name": "Name",
+  "nameNotSet": "No name set",
+  "language": "Language",
+  "spanish": "Spanish",
+  "english": "English",
+  "editProfile": "Edit profile",
+  "changePassword": "Change password",
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "confirmNewPassword": "Confirm new password",
+  "currentPasswordRequired": "Enter your current password.",
+  "reauthenticationRequired": "Sign in again to complete this action.",
+  "profileUpdated": "Your profile was updated.",
+  "emailVerificationSent": "Your name was updated. Confirm the email change using the link sent to your new address.",
+  "passwordChanged": "Your password was changed.",
+  "profileLoadError": "The profile could not be loaded.",
+  "languageSaveError": "The selected language could not be saved."
 }

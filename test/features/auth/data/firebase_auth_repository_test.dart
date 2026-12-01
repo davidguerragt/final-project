@@ -20,4 +20,26 @@ void main() {
       );
     },
   );
+
+  test('profile changes require configured Firebase', () async {
+    final repository = FirebaseAuthRepository(null);
+
+    final profileResult = await repository.updateProfile(
+      displayName: 'Alex',
+      email: 'alex@example.com',
+    );
+    final passwordResult = await repository.changePassword(
+      currentPassword: 'oldPassword1',
+      newPassword: 'newPassword2',
+    );
+
+    expect(
+      profileResult.fold((failure) => failure, (_) => null),
+      AuthFailure.firebaseNotConfigured,
+    );
+    expect(
+      passwordResult.fold((failure) => failure, (_) => null),
+      AuthFailure.firebaseNotConfigured,
+    );
+  });
 }

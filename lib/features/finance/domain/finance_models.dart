@@ -69,14 +69,7 @@ abstract class FinanceSnapshot with _$FinanceSnapshot {
   const FinanceSnapshot._();
 
   const factory FinanceSnapshot({
-    // ignore: invalid_annotation_target
-    @JsonKey(
-      fromJson: _decodeFinanceSchemaVersion,
-      required: true,
-      disallowNullValue: true,
-    )
-    @Default(1)
-    int schemaVersion,
+    @Default(1) int schemaVersion,
     @Default([]) List<FinanceAccount> accounts,
     @Default([]) List<FinanceCategory> categories,
     @Default([]) List<FinanceTransaction> transactions,
@@ -85,6 +78,13 @@ abstract class FinanceSnapshot with _$FinanceSnapshot {
 
   factory FinanceSnapshot.fromJson(Map<String, dynamic> json) =>
       _$FinanceSnapshotFromJson(json);
+
+  static FinanceSnapshot fromStoredJson(Map<String, dynamic> json) {
+    if (json['schemaVersion'] != 1) {
+      throw const FormatException('Unsupported finance data version.');
+    }
+    return FinanceSnapshot.fromJson(json);
+  }
 
   static const empty = FinanceSnapshot();
 
@@ -118,13 +118,6 @@ abstract class FinanceSnapshot with _$FinanceSnapshot {
       ..sort((first, second) => second.date.compareTo(first.date));
     return sorted;
   }
-}
-
-int _decodeFinanceSchemaVersion(Object? value) {
-  if (value != 1) {
-    throw const FormatException('Unsupported finance data version.');
-  }
-  return 1;
 }
 
 DateTime budgetPeriodStart(FinanceBudgetPeriod period, DateTime date) {

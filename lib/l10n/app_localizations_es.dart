@@ -391,4 +391,60 @@ class AppLocalizationsEs extends AppLocalizations {
   String selectedDateRange(Object start, Object end) {
     return '$start – $end';
   }
+
+  @override
+  String get profile => 'Perfil';
+
+  @override
+  String get name => 'Nombre';
+
+  @override
+  String get nameNotSet => 'Sin nombre';
+
+  @override
+  String get language => 'Idioma';
+
+  @override
+  String get spanish => 'Español';
+
+  @override
+  String get english => 'Inglés';
+
+  @override
+  String get editProfile => 'Editar perfil';
+
+  @override
+  String get changePassword => 'Cambiar contraseña';
+
+  @override
+  String get currentPassword => 'Contraseña actual';
+
+  @override
+  String get newPassword => 'Nueva contraseña';
+
+  @override
+  String get confirmNewPassword => 'Confirmar nueva contraseña';
+
+  @override
+  String get currentPasswordRequired => 'Ingresa tu contraseña actual.';
+
+  @override
+  String get reauthenticationRequired =>
+      'Vuelve a iniciar sesión para completar esta acción.';
+
+  @override
+  String get profileUpdated => 'El perfil se actualizó correctamente.';
+
+  @override
+  String get emailVerificationSent =>
+      'El nombre se actualizó. Confirma el cambio de correo desde el enlace enviado a la nueva dirección.';
+
+  @override
+  String get passwordChanged => 'La contraseña se cambió correctamente.';
+
+  @override
+  String get profileLoadError => 'No se pudo cargar el perfil.';
+
+  @override
+  String get languageSaveError => 'No se pudo guardar el idioma seleccionado.';
 }

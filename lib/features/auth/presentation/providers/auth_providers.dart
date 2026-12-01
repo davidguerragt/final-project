@@ -54,6 +54,36 @@ class AuthController extends _$AuthController {
     );
   }
 
+  Future<AuthFailure?> updateProfile({
+    required String displayName,
+    required String email,
+    String? currentPassword,
+  }) {
+    return _submit(
+      () => ref
+          .read(authRepositoryProvider)
+          .updateProfile(
+            displayName: displayName,
+            email: email,
+            currentPassword: currentPassword,
+          ),
+    );
+  }
+
+  Future<AuthFailure?> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) {
+    return _submit(
+      () => ref
+          .read(authRepositoryProvider)
+          .changePassword(
+            currentPassword: currentPassword,
+            newPassword: newPassword,
+          ),
+    );
+  }
+
   Future<AuthFailure?> signOut() {
     return _submit(() => ref.read(authRepositoryProvider).signOut());
   }

@@ -817,6 +817,114 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'{start} – {end}'**
   String selectedDateRange(Object start, Object end);
+
+  /// No description provided for @profile.
+  ///
+  /// In es, this message translates to:
+  /// **'Perfil'**
+  String get profile;
+
+  /// No description provided for @name.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre'**
+  String get name;
+
+  /// No description provided for @nameNotSet.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin nombre'**
+  String get nameNotSet;
+
+  /// No description provided for @language.
+  ///
+  /// In es, this message translates to:
+  /// **'Idioma'**
+  String get language;
+
+  /// No description provided for @spanish.
+  ///
+  /// In es, this message translates to:
+  /// **'Español'**
+  String get spanish;
+
+  /// No description provided for @english.
+  ///
+  /// In es, this message translates to:
+  /// **'Inglés'**
+  String get english;
+
+  /// No description provided for @editProfile.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar perfil'**
+  String get editProfile;
+
+  /// No description provided for @changePassword.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambiar contraseña'**
+  String get changePassword;
+
+  /// No description provided for @currentPassword.
+  ///
+  /// In es, this message translates to:
+  /// **'Contraseña actual'**
+  String get currentPassword;
+
+  /// No description provided for @newPassword.
+  ///
+  /// In es, this message translates to:
+  /// **'Nueva contraseña'**
+  String get newPassword;
+
+  /// No description provided for @confirmNewPassword.
+  ///
+  /// In es, this message translates to:
+  /// **'Confirmar nueva contraseña'**
+  String get confirmNewPassword;
+
+  /// No description provided for @currentPasswordRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingresa tu contraseña actual.'**
+  String get currentPasswordRequired;
+
+  /// No description provided for @reauthenticationRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Vuelve a iniciar sesión para completar esta acción.'**
+  String get reauthenticationRequired;
+
+  /// No description provided for @profileUpdated.
+  ///
+  /// In es, this message translates to:
+  /// **'El perfil se actualizó correctamente.'**
+  String get profileUpdated;
+
+  /// No description provided for @emailVerificationSent.
+  ///
+  /// In es, this message translates to:
+  /// **'El nombre se actualizó. Confirma el cambio de correo desde el enlace enviado a la nueva dirección.'**
+  String get emailVerificationSent;
+
+  /// No description provided for @passwordChanged.
+  ///
+  /// In es, this message translates to:
+  /// **'La contraseña se cambió correctamente.'**
+  String get passwordChanged;
+
+  /// No description provided for @profileLoadError.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo cargar el perfil.'**
+  String get profileLoadError;
+
+  /// No description provided for @languageSaveError.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo guardar el idioma seleccionado.'**
+  String get languageSaveError;
 }
 
 class _AppLocalizationsDelegate

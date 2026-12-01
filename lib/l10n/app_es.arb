@@ -131,5 +131,23 @@
       "start": {},
       "end": {}
     }
-  }
+  },
+  "profile": "Perfil",
+  "name": "Nombre",
+  "nameNotSet": "Sin nombre",
+  "language": "Idioma",
+  "spanish": "Español",
+  "english": "Inglés",
+  "editProfile": "Editar perfil",
+  "changePassword": "Cambiar contraseña",
+  "currentPassword": "Contraseña actual",
+  "newPassword": "Nueva contraseña",
+  "confirmNewPassword": "Confirmar nueva contraseña",
+  "currentPasswordRequired": "Ingresa tu contraseña actual.",
+  "reauthenticationRequired": "Vuelve a iniciar sesión para completar esta acción.",
+  "profileUpdated": "El perfil se actualizó correctamente.",
+  "emailVerificationSent": "El nombre se actualizó. Confirma el cambio de correo desde el enlace enviado a la nueva dirección.",
+  "passwordChanged": "La contraseña se cambió correctamente.",
+  "profileLoadError": "No se pudo cargar el perfil.",
+  "languageSaveError": "No se pudo guardar el idioma seleccionado."
 }

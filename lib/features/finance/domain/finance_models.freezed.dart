@@ -1112,7 +1112,7 @@ as FinanceBudgetPeriod,
 /// @nodoc
 mixin _$FinanceSnapshot {
 
-@JsonKey(fromJson: _decodeFinanceSchemaVersion, required: true, disallowNullValue: true) int get schemaVersion; List<FinanceAccount> get accounts; List<FinanceCategory> get categories; List<FinanceTransaction> get transactions; List<FinanceBudget> get budgets;
+ int get schemaVersion; List<FinanceAccount> get accounts; List<FinanceCategory> get categories; List<FinanceTransaction> get transactions; List<FinanceBudget> get budgets;
 /// Create a copy of FinanceSnapshot
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1145,7 +1145,7 @@ abstract mixin class $FinanceSnapshotCopyWith<$Res>  {
   factory $FinanceSnapshotCopyWith(FinanceSnapshot value, $Res Function(FinanceSnapshot) _then) = _$FinanceSnapshotCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(fromJson: _decodeFinanceSchemaVersion, required: true, disallowNullValue: true) int schemaVersion, List<FinanceAccount> accounts, List<FinanceCategory> categories, List<FinanceTransaction> transactions, List<FinanceBudget> budgets
+ int schemaVersion, List<FinanceAccount> accounts, List<FinanceCategory> categories, List<FinanceTransaction> transactions, List<FinanceBudget> budgets
 });
 
 
@@ -1254,7 +1254,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _decodeFinanceSchemaVersion, required: true, disallowNullValue: true)  int schemaVersion,  List<FinanceAccount> accounts,  List<FinanceCategory> categories,  List<FinanceTransaction> transactions,  List<FinanceBudget> budgets)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int schemaVersion,  List<FinanceAccount> accounts,  List<FinanceCategory> categories,  List<FinanceTransaction> transactions,  List<FinanceBudget> budgets)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FinanceSnapshot() when $default != null:
 return $default(_that.schemaVersion,_that.accounts,_that.categories,_that.transactions,_that.budgets);case _:
@@ -1275,7 +1275,7 @@ return $default(_that.schemaVersion,_that.accounts,_that.categories,_that.transa
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _decodeFinanceSchemaVersion, required: true, disallowNullValue: true)  int schemaVersion,  List<FinanceAccount> accounts,  List<FinanceCategory> categories,  List<FinanceTransaction> transactions,  List<FinanceBudget> budgets)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int schemaVersion,  List<FinanceAccount> accounts,  List<FinanceCategory> categories,  List<FinanceTransaction> transactions,  List<FinanceBudget> budgets)  $default,) {final _that = this;
 switch (_that) {
 case _FinanceSnapshot():
 return $default(_that.schemaVersion,_that.accounts,_that.categories,_that.transactions,_that.budgets);case _:
@@ -1295,7 +1295,7 @@ return $default(_that.schemaVersion,_that.accounts,_that.categories,_that.transa
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(fromJson: _decodeFinanceSchemaVersion, required: true, disallowNullValue: true)  int schemaVersion,  List<FinanceAccount> accounts,  List<FinanceCategory> categories,  List<FinanceTransaction> transactions,  List<FinanceBudget> budgets)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int schemaVersion,  List<FinanceAccount> accounts,  List<FinanceCategory> categories,  List<FinanceTransaction> transactions,  List<FinanceBudget> budgets)?  $default,) {final _that = this;
 switch (_that) {
 case _FinanceSnapshot() when $default != null:
 return $default(_that.schemaVersion,_that.accounts,_that.categories,_that.transactions,_that.budgets);case _:
@@ -1310,10 +1310,10 @@ return $default(_that.schemaVersion,_that.accounts,_that.categories,_that.transa
 @JsonSerializable()
 
 class _FinanceSnapshot extends FinanceSnapshot {
-  const _FinanceSnapshot({@JsonKey(fromJson: _decodeFinanceSchemaVersion, required: true, disallowNullValue: true) this.schemaVersion = 1, final  List<FinanceAccount> accounts = const [], final  List<FinanceCategory> categories = const [], final  List<FinanceTransaction> transactions = const [], final  List<FinanceBudget> budgets = const []}): _accounts = accounts,_categories = categories,_transactions = transactions,_budgets = budgets,super._();
+  const _FinanceSnapshot({this.schemaVersion = 1, final  List<FinanceAccount> accounts = const [], final  List<FinanceCategory> categories = const [], final  List<FinanceTransaction> transactions = const [], final  List<FinanceBudget> budgets = const []}): _accounts = accounts,_categories = categories,_transactions = transactions,_budgets = budgets,super._();
   factory _FinanceSnapshot.fromJson(Map<String, dynamic> json) => _$FinanceSnapshotFromJson(json);
 
-@override@JsonKey(fromJson: _decodeFinanceSchemaVersion, required: true, disallowNullValue: true) final  int schemaVersion;
+@override@JsonKey() final  int schemaVersion;
  final  List<FinanceAccount> _accounts;
 @override@JsonKey() List<FinanceAccount> get accounts {
   if (_accounts is EqualUnmodifiableListView) return _accounts;
@@ -1376,7 +1376,7 @@ abstract mixin class _$FinanceSnapshotCopyWith<$Res> implements $FinanceSnapshot
   factory _$FinanceSnapshotCopyWith(_FinanceSnapshot value, $Res Function(_FinanceSnapshot) _then) = __$FinanceSnapshotCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(fromJson: _decodeFinanceSchemaVersion, required: true, disallowNullValue: true) int schemaVersion, List<FinanceAccount> accounts, List<FinanceCategory> categories, List<FinanceTransaction> transactions, List<FinanceBudget> budgets
+ int schemaVersion, List<FinanceAccount> accounts, List<FinanceCategory> categories, List<FinanceTransaction> transactions, List<FinanceBudget> budgets
 });
 
 

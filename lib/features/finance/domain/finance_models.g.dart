@@ -93,38 +93,32 @@ const _$FinanceBudgetPeriodEnumMap = {
   FinanceBudgetPeriod.yearly: 'yearly',
 };
 
-_FinanceSnapshot _$FinanceSnapshotFromJson(Map<String, dynamic> json) {
-  $checkKeys(
-    json,
-    requiredKeys: const ['schemaVersion'],
-    disallowNullValues: const ['schemaVersion'],
-  );
-  return _FinanceSnapshot(
-    schemaVersion: json['schemaVersion'] == null
-        ? 1
-        : _decodeFinanceSchemaVersion(json['schemaVersion']),
-    accounts:
-        (json['accounts'] as List<dynamic>?)
-            ?.map((e) => FinanceAccount.fromJson(e as Map<String, dynamic>))
-            .toList() ??
-        const [],
-    categories:
-        (json['categories'] as List<dynamic>?)
-            ?.map((e) => FinanceCategory.fromJson(e as Map<String, dynamic>))
-            .toList() ??
-        const [],
-    transactions:
-        (json['transactions'] as List<dynamic>?)
-            ?.map((e) => FinanceTransaction.fromJson(e as Map<String, dynamic>))
-            .toList() ??
-        const [],
-    budgets:
-        (json['budgets'] as List<dynamic>?)
-            ?.map((e) => FinanceBudget.fromJson(e as Map<String, dynamic>))
-            .toList() ??
-        const [],
-  );
-}
+_FinanceSnapshot _$FinanceSnapshotFromJson(Map<String, dynamic> json) =>
+    _FinanceSnapshot(
+      schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
+      accounts:
+          (json['accounts'] as List<dynamic>?)
+              ?.map((e) => FinanceAccount.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      categories:
+          (json['categories'] as List<dynamic>?)
+              ?.map((e) => FinanceCategory.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      transactions:
+          (json['transactions'] as List<dynamic>?)
+              ?.map(
+                (e) => FinanceTransaction.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          const [],
+      budgets:
+          (json['budgets'] as List<dynamic>?)
+              ?.map((e) => FinanceBudget.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+    );
 
 Map<String, dynamic> _$FinanceSnapshotToJson(_FinanceSnapshot instance) =>
     <String, dynamic>{

@@ -8,6 +8,9 @@ enum AuthFailure {
   invalidEmail,
   weakPassword,
   wrongCredentials,
+  currentPasswordRequired,
+  requiresRecentLogin,
+  invalidDisplayName,
   tooManyRequests,
   network,
   unknown,
@@ -30,6 +33,17 @@ abstract interface class AuthRepository {
 
   Future<Either<AuthFailure, Unit>> sendPasswordResetEmail({
     required String email,
+  });
+
+  Future<Either<AuthFailure, AuthUser>> updateProfile({
+    required String displayName,
+    required String email,
+    String? currentPassword,
+  });
+
+  Future<Either<AuthFailure, Unit>> changePassword({
+    required String currentPassword,
+    required String newPassword,
   });
 
   Future<Either<AuthFailure, Unit>> signOut();

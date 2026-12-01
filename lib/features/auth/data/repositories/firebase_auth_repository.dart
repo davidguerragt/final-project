@@ -17,7 +17,7 @@ class FirebaseAuthRepository implements AuthRepository {
     final auth = _auth;
     if (auth == null) return Stream.value(null);
 
-    return auth.authStateChanges().map(_mapUser);
+    return auth.userChanges().map(_mapUser);
   }
 
   @override
@@ -78,6 +78,78 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Either<AuthFailure, AuthUser>> updateProfile({
+    required String displayName,
+    required String email,
+    String? currentPassword,
+  }) async {
+    final auth = _auth;
+    if (auth == null) return const Left(AuthFailure.firebaseNotConfigured);
+    final user = auth.currentUser;
+    if (user == null) return const Left(AuthFailure.unknown);
+
+    final normalizedName = displayName.trim();
+    final normalizedEmail = email.trim();
+    if (normalizedName.isEmpty) {
+      return const Left(AuthFailure.invalidDisplayName);
+    }
+
+    final emailChanged =
+        normalizedEmail.toLowerCase() != user.email?.toLowerCase();
+    if (emailChanged) {
+      if (currentPassword == null || currentPassword.isEmpty) {
+        return const Left(AuthFailure.currentPasswordRequired);
+      }
+      final reauthenticationFailure = await _reauthenticate(
+        user,
+        currentPassword,
+      );
+      if (reauthenticationFailure != null) {
+        return Left(reauthenticationFailure);
+      }
+    }
+
+    try {
+      if (emailChanged) {
+        await user.verifyBeforeUpdateEmail(normalizedEmail);
+      }
+      await user.updateDisplayName(normalizedName);
+      await user.reload();
+      final updatedUser = _mapUser(auth.currentUser);
+      if (updatedUser == null) return const Left(AuthFailure.unknown);
+      return Right(updatedUser);
+    } on firebase.FirebaseAuthException catch (error) {
+      return Left(_mapFailure(error.code));
+    }
+  }
+
+  @override
+  Future<Either<AuthFailure, Unit>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final auth = _auth;
+    if (auth == null) return const Left(AuthFailure.firebaseNotConfigured);
+    final user = auth.currentUser;
+    if (user == null) return const Left(AuthFailure.unknown);
+
+    final reauthenticationFailure = await _reauthenticate(
+      user,
+      currentPassword,
+    );
+    if (reauthenticationFailure != null) {
+      return Left(reauthenticationFailure);
+    }
+
+    try {
+      await user.updatePassword(newPassword);
+      return const Right(unit);
+    } on firebase.FirebaseAuthException catch (error) {
+      return Left(_mapFailure(error.code));
+    }
+  }
+
+  @override
   Future<Either<AuthFailure, Unit>> signOut() async {
     final auth = _auth;
     if (auth == null) return const Left(AuthFailure.firebaseNotConfigured);
@@ -92,7 +164,30 @@ class FirebaseAuthRepository implements AuthRepository {
 
   static AuthUser? _mapUser(firebase.User? user) {
     if (user == null) return null;
-    return AuthUser(id: user.uid, email: user.email ?? '');
+    return AuthUser(
+      id: user.uid,
+      email: user.email ?? '',
+      displayName: user.displayName,
+    );
+  }
+
+  static Future<AuthFailure?> _reauthenticate(
+    firebase.User user,
+    String password,
+  ) async {
+    final email = user.email;
+    if (email == null || email.isEmpty) return AuthFailure.wrongCredentials;
+
+    try {
+      final credential = firebase.EmailAuthProvider.credential(
+        email: email,
+        password: password,
+      );
+      await user.reauthenticateWithCredential(credential);
+      return null;
+    } on firebase.FirebaseAuthException catch (error) {
+      return _mapFailure(error.code);
+    }
   }
 
   static AuthFailure _mapFailure(String code) {
@@ -101,8 +196,10 @@ class FirebaseAuthRepository implements AuthRepository {
       'invalid-email' => AuthFailure.invalidEmail,
       'weak-password' => AuthFailure.weakPassword,
       'user-not-found' ||
+      'user-mismatch' ||
       'wrong-password' ||
       'invalid-credential' => AuthFailure.wrongCredentials,
+      'requires-recent-login' => AuthFailure.requiresRecentLogin,
       'too-many-requests' => AuthFailure.tooManyRequests,
       'network-request-failed' => AuthFailure.network,
       _ => AuthFailure.unknown,
