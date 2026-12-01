@@ -1,0 +1,99 @@
+import 'package:final_project/core/app.dart';
+import 'package:final_project/features/auth/domain/entities/auth_user.dart';
+import 'package:final_project/features/auth/domain/repositories/auth_repository.dart';
+import 'package:final_project/features/auth/presentation/providers/auth_providers.dart';
+import 'package:final_project/features/finance/data/secure_finance_repository.dart';
+import 'package:final_project/features/finance/domain/finance_models.dart';
+import 'package:final_project/features/finance/presentation/finance_providers.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('creates and lists a category from the finance navigation', (
+    tester,
+  ) async {
+    final store = _MemoryFinanceStore();
+    final repository = SecureFinanceRepository(userId: 'user-id', store: store);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(const _FakeAuthRepository()),
+          financeRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const FinalProjectApp(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.category_outlined),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create category'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Food');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Meals');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Food'), findsOneWidget);
+    final saved = await repository.load();
+    expect(
+      saved.fold((failure) => <FinanceCategory>[], (data) => data.categories),
+      hasLength(1),
+    );
+  });
+}
+
+class _MemoryFinanceStore implements FinanceKeyValueStore {
+  final Map<String, String> values = {};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+}
+
+class _FakeAuthRepository implements AuthRepository {
+  const _FakeAuthRepository();
+
+  static const _user = AuthUser(id: 'user-id', email: 'person@example.com');
+
+  @override
+  AuthUser get currentUser => _user;
+
+  @override
+  Stream<AuthUser?> get authStateChanges => Stream.value(_user);
+
+  @override
+  Future<Either<AuthFailure, AuthUser>> signIn({
+    required String email,
+    required String password,
+  }) async => const Right(_user);
+
+  @override
+  Future<Either<AuthFailure, AuthUser>> signUp({
+    required String email,
+    required String password,
+  }) async => const Right(_user);
+
+  @override
+  Future<Either<AuthFailure, Unit>> sendPasswordResetEmail({
+    required String email,
+  }) async => const Right(unit);
+
+  @override
+  Future<Either<AuthFailure, Unit>> signOut() async => const Right(unit);
+}

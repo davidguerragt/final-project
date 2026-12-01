@@ -289,6 +289,534 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No se pudo completar la solicitud. Inténtalo de nuevo.'**
   String get genericAuthError;
+
+  /// No description provided for @homeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Resumen financiero'**
+  String get homeTitle;
+
+  /// No description provided for @homeNav.
+  ///
+  /// In es, this message translates to:
+  /// **'Inicio'**
+  String get homeNav;
+
+  /// No description provided for @totalBalance.
+  ///
+  /// In es, this message translates to:
+  /// **'Saldo total'**
+  String get totalBalance;
+
+  /// No description provided for @recentTransactions.
+  ///
+  /// In es, this message translates to:
+  /// **'Transacciones recientes'**
+  String get recentTransactions;
+
+  /// No description provided for @budgetAlerts.
+  ///
+  /// In es, this message translates to:
+  /// **'Alertas de presupuestos'**
+  String get budgetAlerts;
+
+  /// No description provided for @noRecentTransactions.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no tienes transacciones.'**
+  String get noRecentTransactions;
+
+  /// No description provided for @noBudgetAlerts.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay presupuestos próximos al límite.'**
+  String get noBudgetAlerts;
+
+  /// No description provided for @accounts.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuentas'**
+  String get accounts;
+
+  /// No description provided for @transactions.
+  ///
+  /// In es, this message translates to:
+  /// **'Transacciones'**
+  String get transactions;
+
+  /// No description provided for @categories.
+  ///
+  /// In es, this message translates to:
+  /// **'Categorías'**
+  String get categories;
+
+  /// No description provided for @account.
+  ///
+  /// In es, this message translates to:
+  /// **'Cuenta'**
+  String get account;
+
+  /// No description provided for @category.
+  ///
+  /// In es, this message translates to:
+  /// **'Categoría'**
+  String get category;
+
+  /// No description provided for @budgets.
+  ///
+  /// In es, this message translates to:
+  /// **'Presupuestos'**
+  String get budgets;
+
+  /// No description provided for @addAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Crear cuenta'**
+  String get addAccount;
+
+  /// No description provided for @addTransaction.
+  ///
+  /// In es, this message translates to:
+  /// **'Crear transacción'**
+  String get addTransaction;
+
+  /// No description provided for @addCategory.
+  ///
+  /// In es, this message translates to:
+  /// **'Crear categoría'**
+  String get addCategory;
+
+  /// No description provided for @addBudget.
+  ///
+  /// In es, this message translates to:
+  /// **'Crear presupuesto'**
+  String get addBudget;
+
+  /// No description provided for @editAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar cuenta'**
+  String get editAccount;
+
+  /// No description provided for @editTransaction.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar transacción'**
+  String get editTransaction;
+
+  /// No description provided for @editCategory.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar categoría'**
+  String get editCategory;
+
+  /// No description provided for @editBudget.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar presupuesto'**
+  String get editBudget;
+
+  /// No description provided for @accountName.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre de la cuenta'**
+  String get accountName;
+
+  /// No description provided for @accountType.
+  ///
+  /// In es, this message translates to:
+  /// **'Tipo de cuenta'**
+  String get accountType;
+
+  /// No description provided for @cashAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Efectivo'**
+  String get cashAccount;
+
+  /// No description provided for @bankAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Bancaria'**
+  String get bankAccount;
+
+  /// No description provided for @bankName.
+  ///
+  /// In es, this message translates to:
+  /// **'Banco'**
+  String get bankName;
+
+  /// No description provided for @openingBalance.
+  ///
+  /// In es, this message translates to:
+  /// **'Saldo inicial'**
+  String get openingBalance;
+
+  /// No description provided for @categoryName.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre de la categoría'**
+  String get categoryName;
+
+  /// No description provided for @description.
+  ///
+  /// In es, this message translates to:
+  /// **'Descripción'**
+  String get description;
+
+  /// No description provided for @amount.
+  ///
+  /// In es, this message translates to:
+  /// **'Monto'**
+  String get amount;
+
+  /// No description provided for @budgetLimit.
+  ///
+  /// In es, this message translates to:
+  /// **'Límite'**
+  String get budgetLimit;
+
+  /// No description provided for @period.
+  ///
+  /// In es, this message translates to:
+  /// **'Período'**
+  String get period;
+
+  /// No description provided for @weekly.
+  ///
+  /// In es, this message translates to:
+  /// **'Semanal'**
+  String get weekly;
+
+  /// No description provided for @monthly.
+  ///
+  /// In es, this message translates to:
+  /// **'Mensual'**
+  String get monthly;
+
+  /// No description provided for @yearly.
+  ///
+  /// In es, this message translates to:
+  /// **'Anual'**
+  String get yearly;
+
+  /// No description provided for @spent.
+  ///
+  /// In es, this message translates to:
+  /// **'Gastado'**
+  String get spent;
+
+  /// No description provided for @remaining.
+  ///
+  /// In es, this message translates to:
+  /// **'Restante'**
+  String get remaining;
+
+  /// No description provided for @overBudget.
+  ///
+  /// In es, this message translates to:
+  /// **'Presupuesto excedido'**
+  String get overBudget;
+
+  /// No description provided for @nearBudgetLimit.
+  ///
+  /// In es, this message translates to:
+  /// **'Cerca del límite del presupuesto'**
+  String get nearBudgetLimit;
+
+  /// No description provided for @income.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingreso'**
+  String get income;
+
+  /// No description provided for @expense.
+  ///
+  /// In es, this message translates to:
+  /// **'Gasto'**
+  String get expense;
+
+  /// No description provided for @transactionDate.
+  ///
+  /// In es, this message translates to:
+  /// **'Fecha'**
+  String get transactionDate;
+
+  /// No description provided for @transactionType.
+  ///
+  /// In es, this message translates to:
+  /// **'Tipo de transacción'**
+  String get transactionType;
+
+  /// No description provided for @chooseAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona una cuenta'**
+  String get chooseAccount;
+
+  /// No description provided for @chooseCategory.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona una categoría'**
+  String get chooseCategory;
+
+  /// No description provided for @chooseBank.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona un banco'**
+  String get chooseBank;
+
+  /// No description provided for @filterAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Filtrar por cuenta'**
+  String get filterAccount;
+
+  /// No description provided for @filterCategory.
+  ///
+  /// In es, this message translates to:
+  /// **'Filtrar por categoría'**
+  String get filterCategory;
+
+  /// No description provided for @allAccounts.
+  ///
+  /// In es, this message translates to:
+  /// **'Todas las cuentas'**
+  String get allAccounts;
+
+  /// No description provided for @allCategories.
+  ///
+  /// In es, this message translates to:
+  /// **'Todas las categorías'**
+  String get allCategories;
+
+  /// No description provided for @dateRange.
+  ///
+  /// In es, this message translates to:
+  /// **'Rango de fechas'**
+  String get dateRange;
+
+  /// No description provided for @clearFilters.
+  ///
+  /// In es, this message translates to:
+  /// **'Limpiar filtros'**
+  String get clearFilters;
+
+  /// No description provided for @save.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar'**
+  String get save;
+
+  /// No description provided for @cancel.
+  ///
+  /// In es, this message translates to:
+  /// **'Cancelar'**
+  String get cancel;
+
+  /// No description provided for @edit.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar'**
+  String get edit;
+
+  /// No description provided for @delete.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar'**
+  String get delete;
+
+  /// No description provided for @confirmDeleteTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Confirmar eliminación'**
+  String get confirmDeleteTitle;
+
+  /// No description provided for @confirmDeleteMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Seguro que deseas eliminar este elemento?'**
+  String get confirmDeleteMessage;
+
+  /// No description provided for @emptyAccounts.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no tienes cuentas.'**
+  String get emptyAccounts;
+
+  /// No description provided for @emptyCategories.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no tienes categorías.'**
+  String get emptyCategories;
+
+  /// No description provided for @emptyBudgets.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no tienes presupuestos.'**
+  String get emptyBudgets;
+
+  /// No description provided for @emptyFilteredTransactions.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay transacciones con esos filtros.'**
+  String get emptyFilteredTransactions;
+
+  /// No description provided for @accountInUse.
+  ///
+  /// In es, this message translates to:
+  /// **'No puedes eliminar una cuenta que tiene transacciones.'**
+  String get accountInUse;
+
+  /// No description provided for @categoryInUse.
+  ///
+  /// In es, this message translates to:
+  /// **'No puedes eliminar una categoría que está en uso.'**
+  String get categoryInUse;
+
+  /// No description provided for @budgetInUse.
+  ///
+  /// In es, this message translates to:
+  /// **'No puedes eliminar este presupuesto mientras tenga transacciones asociadas.'**
+  String get budgetInUse;
+
+  /// No description provided for @duplicateCategory.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya existe una categoría con ese nombre.'**
+  String get duplicateCategory;
+
+  /// No description provided for @duplicateBudget.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya existe un presupuesto para esa categoría y período.'**
+  String get duplicateBudget;
+
+  /// No description provided for @invalidAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisa los datos de la cuenta.'**
+  String get invalidAccount;
+
+  /// No description provided for @invalidCategory.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingresa un nombre de categoría.'**
+  String get invalidCategory;
+
+  /// No description provided for @invalidTransaction.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisa los datos de la transacción.'**
+  String get invalidTransaction;
+
+  /// No description provided for @invalidBudget.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisa los datos del presupuesto.'**
+  String get invalidBudget;
+
+  /// No description provided for @financeStorageError.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudieron guardar los datos financieros de forma segura.'**
+  String get financeStorageError;
+
+  /// No description provided for @financeDataError.
+  ///
+  /// In es, this message translates to:
+  /// **'Los datos guardados no se pudieron leer. No se modificaron.'**
+  String get financeDataError;
+
+  /// No description provided for @amountMustBePositive.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingresa un monto mayor que cero.'**
+  String get amountMustBePositive;
+
+  /// No description provided for @balanceMustBeNonNegative.
+  ///
+  /// In es, this message translates to:
+  /// **'El saldo inicial no puede ser negativo.'**
+  String get balanceMustBeNonNegative;
+
+  /// No description provided for @nameRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'El nombre es obligatorio.'**
+  String get nameRequired;
+
+  /// No description provided for @selectAccount.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona una cuenta.'**
+  String get selectAccount;
+
+  /// No description provided for @selectCategory.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona una categoría.'**
+  String get selectCategory;
+
+  /// No description provided for @bankRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona un banco para la cuenta bancaria.'**
+  String get bankRequired;
+
+  /// No description provided for @noAccountsForTransaction.
+  ///
+  /// In es, this message translates to:
+  /// **'Crea una cuenta antes de registrar transacciones.'**
+  String get noAccountsForTransaction;
+
+  /// No description provided for @noCategoriesForTransaction.
+  ///
+  /// In es, this message translates to:
+  /// **'Crea una categoría antes de registrar transacciones.'**
+  String get noCategoriesForTransaction;
+
+  /// No description provided for @budgetProgress.
+  ///
+  /// In es, this message translates to:
+  /// **'{spent} de {limit}'**
+  String budgetProgress(Object spent, Object limit);
+
+  /// No description provided for @transactionDescriptionHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Nota (opcional)'**
+  String get transactionDescriptionHint;
+
+  /// No description provided for @noBudgetForCategory.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin presupuesto'**
+  String get noBudgetForCategory;
+
+  /// No description provided for @balance.
+  ///
+  /// In es, this message translates to:
+  /// **'Saldo'**
+  String get balance;
+
+  /// No description provided for @startDate.
+  ///
+  /// In es, this message translates to:
+  /// **'Desde'**
+  String get startDate;
+
+  /// No description provided for @endDate.
+  ///
+  /// In es, this message translates to:
+  /// **'Hasta'**
+  String get endDate;
+
+  /// No description provided for @selectedDateRange.
+  ///
+  /// In es, this message translates to:
+  /// **'{start} – {end}'**
+  String selectedDateRange(Object start, Object end);
 }
 
 class _AppLocalizationsDelegate

@@ -110,4 +110,282 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get genericAuthError =>
       'The request could not be completed. Please try again.';
+
+  @override
+  String get homeTitle => 'Financial overview';
+
+  @override
+  String get homeNav => 'Home';
+
+  @override
+  String get totalBalance => 'Total balance';
+
+  @override
+  String get recentTransactions => 'Recent transactions';
+
+  @override
+  String get budgetAlerts => 'Budget alerts';
+
+  @override
+  String get noRecentTransactions => 'You have no transactions yet.';
+
+  @override
+  String get noBudgetAlerts => 'No budgets are close to their limit.';
+
+  @override
+  String get accounts => 'Accounts';
+
+  @override
+  String get transactions => 'Transactions';
+
+  @override
+  String get categories => 'Categories';
+
+  @override
+  String get account => 'Account';
+
+  @override
+  String get category => 'Category';
+
+  @override
+  String get budgets => 'Budgets';
+
+  @override
+  String get addAccount => 'Create account';
+
+  @override
+  String get addTransaction => 'Create transaction';
+
+  @override
+  String get addCategory => 'Create category';
+
+  @override
+  String get addBudget => 'Create budget';
+
+  @override
+  String get editAccount => 'Edit account';
+
+  @override
+  String get editTransaction => 'Edit transaction';
+
+  @override
+  String get editCategory => 'Edit category';
+
+  @override
+  String get editBudget => 'Edit budget';
+
+  @override
+  String get accountName => 'Account name';
+
+  @override
+  String get accountType => 'Account type';
+
+  @override
+  String get cashAccount => 'Cash';
+
+  @override
+  String get bankAccount => 'Bank';
+
+  @override
+  String get bankName => 'Bank';
+
+  @override
+  String get openingBalance => 'Opening balance';
+
+  @override
+  String get categoryName => 'Category name';
+
+  @override
+  String get description => 'Description';
+
+  @override
+  String get amount => 'Amount';
+
+  @override
+  String get budgetLimit => 'Limit';
+
+  @override
+  String get period => 'Period';
+
+  @override
+  String get weekly => 'Weekly';
+
+  @override
+  String get monthly => 'Monthly';
+
+  @override
+  String get yearly => 'Yearly';
+
+  @override
+  String get spent => 'Spent';
+
+  @override
+  String get remaining => 'Remaining';
+
+  @override
+  String get overBudget => 'Over budget';
+
+  @override
+  String get nearBudgetLimit => 'Budget nearing its limit';
+
+  @override
+  String get income => 'Income';
+
+  @override
+  String get expense => 'Expense';
+
+  @override
+  String get transactionDate => 'Date';
+
+  @override
+  String get transactionType => 'Transaction type';
+
+  @override
+  String get chooseAccount => 'Select an account';
+
+  @override
+  String get chooseCategory => 'Select a category';
+
+  @override
+  String get chooseBank => 'Select a bank';
+
+  @override
+  String get filterAccount => 'Filter by account';
+
+  @override
+  String get filterCategory => 'Filter by category';
+
+  @override
+  String get allAccounts => 'All accounts';
+
+  @override
+  String get allCategories => 'All categories';
+
+  @override
+  String get dateRange => 'Date range';
+
+  @override
+  String get clearFilters => 'Clear filters';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get confirmDeleteTitle => 'Confirm deletion';
+
+  @override
+  String get confirmDeleteMessage =>
+      'Are you sure you want to delete this item?';
+
+  @override
+  String get emptyAccounts => 'You have no accounts yet.';
+
+  @override
+  String get emptyCategories => 'You have no categories yet.';
+
+  @override
+  String get emptyBudgets => 'You have no budgets yet.';
+
+  @override
+  String get emptyFilteredTransactions =>
+      'No transactions match these filters.';
+
+  @override
+  String get accountInUse =>
+      'You cannot delete an account that has transactions.';
+
+  @override
+  String get categoryInUse => 'You cannot delete a category that is in use.';
+
+  @override
+  String get budgetInUse =>
+      'You cannot delete this budget while it has associated transactions.';
+
+  @override
+  String get duplicateCategory => 'A category with that name already exists.';
+
+  @override
+  String get duplicateBudget =>
+      'A budget already exists for that category and period.';
+
+  @override
+  String get invalidAccount => 'Check the account details.';
+
+  @override
+  String get invalidCategory => 'Enter a category name.';
+
+  @override
+  String get invalidTransaction => 'Check the transaction details.';
+
+  @override
+  String get invalidBudget => 'Check the budget details.';
+
+  @override
+  String get financeStorageError =>
+      'The finance data could not be saved securely.';
+
+  @override
+  String get financeDataError =>
+      'Saved data could not be read. It was not changed.';
+
+  @override
+  String get amountMustBePositive => 'Enter an amount greater than zero.';
+
+  @override
+  String get balanceMustBeNonNegative =>
+      'The opening balance cannot be negative.';
+
+  @override
+  String get nameRequired => 'A name is required.';
+
+  @override
+  String get selectAccount => 'Select an account.';
+
+  @override
+  String get selectCategory => 'Select a category.';
+
+  @override
+  String get bankRequired => 'Select a bank for this bank account.';
+
+  @override
+  String get noAccountsForTransaction =>
+      'Create an account before adding transactions.';
+
+  @override
+  String get noCategoriesForTransaction =>
+      'Create a category before adding transactions.';
+
+  @override
+  String budgetProgress(Object spent, Object limit) {
+    return '$spent of $limit';
+  }
+
+  @override
+  String get transactionDescriptionHint => 'Note (optional)';
+
+  @override
+  String get noBudgetForCategory => 'No budget';
+
+  @override
+  String get balance => 'Balance';
+
+  @override
+  String get startDate => 'From';
+
+  @override
+  String get endDate => 'To';
+
+  @override
+  String selectedDateRange(Object start, Object end) {
+    return '$start – $end';
+  }
 }

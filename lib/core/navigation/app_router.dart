@@ -1,12 +1,16 @@
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../features/dashboard/presentation/home_page.dart';
 import '../../features/auth/presentation/pages/forgot_password_page.dart';
-import '../../features/auth/presentation/pages/home_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
 import '../../features/auth/presentation/pages/sign_in_page.dart';
 import '../../features/auth/presentation/pages/sign_up_page.dart';
 import '../../features/auth/presentation/providers/auth_providers.dart';
+import '../../features/finance/presentation/accounts_page.dart';
+import '../../features/finance/presentation/budgets_page.dart';
+import '../../features/finance/presentation/categories_page.dart';
+import '../../features/finance/presentation/transactions_page.dart';
 import 'auth_router_refresh.dart';
 
 part 'app_router.g.dart';
@@ -48,6 +52,22 @@ GoRouter appRouter(Ref ref) {
         builder: (context, state) => const ForgotPasswordPage(),
       ),
       GoRoute(path: '/home', builder: (context, state) => const HomePage()),
+      GoRoute(
+        path: '/accounts',
+        builder: (context, state) => const AccountsPage(),
+      ),
+      GoRoute(
+        path: '/transactions',
+        builder: (context, state) => const TransactionsPage(),
+      ),
+      GoRoute(
+        path: '/categories',
+        builder: (context, state) => const CategoriesPage(),
+      ),
+      GoRoute(
+        path: '/budgets',
+        builder: (context, state) => const BudgetsPage(),
+      ),
     ],
   );
 }

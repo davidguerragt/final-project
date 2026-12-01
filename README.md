@@ -29,7 +29,7 @@ Firebase app options at build time:
 ```powershell
 flutter run `
   --dart-define=FIREBASE_API_KEY=AIzaSyCbmyGtYE7kmB9nPlR8Xw8IzpMlqUZumjU `
-  --dart-define=FIREBASE_PROJECT_ID=299647568567 `
+  --dart-define=FIREBASE_PROJECT_ID=optio-77fd5 `
   --dart-define=FIREBASE_MESSAGING_SENDER_ID=299647568567 `
   --dart-define=FIREBASE_ANDROID_APP_ID=299647568567:android:2f2d4ac8cfa859a5d6db32
 ```
@@ -45,10 +45,20 @@ private keys or service-account files in the Flutter app.
 ```text
 lib/
   core/             # App configuration, Firebase bootstrap, routing and theme
+  features/dashboard/
+    presentation/   # Financial overview and budget alerts
   features/auth/
     data/           # Firebase adapter
     domain/         # Auth contract, user entity and input validation
     presentation/   # Screens, widgets and Riverpod providers
+  features/finance/
+    data/            # Encrypted local repository
+    domain/          # Accounts, categories, transactions and budgets
+    presentation/    # Finance screens, forms and providers
   l10n/             # Spanish and English ARB translations
 test/               # Widget and unit tests
 ```
+
+Finance records are stored encrypted on-device and scoped to the signed-in
+user. The repository boundary is ready for future synchronization, which is not
+implemented yet.

@@ -1,0 +1,315 @@
+import 'package:final_project/features/finance/data/secure_finance_repository.dart';
+import 'package:final_project/features/finance/domain/finance_models.dart';
+import 'package:final_project/features/finance/domain/finance_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('SecureFinanceRepository', () {
+    late _MemoryFinanceStore store;
+    late SecureFinanceRepository repository;
+
+    setUp(() {
+      store = _MemoryFinanceStore();
+      repository = SecureFinanceRepository(userId: 'user-1', store: store);
+    });
+
+    test(
+      'persists data per user and derives account balances from entries',
+      () async {
+        await _save(
+          repository.saveAccount(
+            const FinanceAccount(
+              id: 'cash',
+              name: 'Cash',
+              type: FinanceAccountType.cash,
+              initialBalanceMinorUnits: 10000,
+            ),
+          ),
+        );
+        await _save(
+          repository.saveCategory(
+            const FinanceCategory(
+              id: 'food',
+              name: 'Food',
+              description: 'Meals',
+            ),
+          ),
+        );
+        await _save(
+          repository.saveTransaction(
+            FinanceTransaction(
+              id: 'expense',
+              accountId: 'cash',
+              categoryId: 'food',
+              type: FinanceTransactionType.expense,
+              amountMinorUnits: 1250,
+              date: DateTime(2026, 11, 12),
+            ),
+          ),
+        );
+        await _save(
+          repository.saveTransaction(
+            FinanceTransaction(
+              id: 'income',
+              accountId: 'cash',
+              categoryId: 'food',
+              type: FinanceTransactionType.income,
+              amountMinorUnits: 500,
+              date: DateTime(2026, 11, 13),
+            ),
+          ),
+        );
+
+        final restored = SecureFinanceRepository(
+          userId: 'user-1',
+          store: store,
+        );
+        final data = await _load(restored);
+
+        expect(data.transactions, hasLength(2));
+        expect(data.accountBalanceMinorUnits('cash'), 9250);
+        expect(data.totalBalanceMinorUnits, 9250);
+        expect(
+          (await _load(
+            SecureFinanceRepository(userId: 'user-2', store: store),
+          )).accounts,
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'prevents duplicate categories and deleting referenced records',
+      () async {
+        await _save(
+          repository.saveAccount(
+            const FinanceAccount(
+              id: 'cash',
+              name: 'Cash',
+              type: FinanceAccountType.cash,
+              initialBalanceMinorUnits: 0,
+            ),
+          ),
+        );
+        await _save(
+          repository.saveCategory(
+            const FinanceCategory(id: 'food', name: 'Food', description: ''),
+          ),
+        );
+
+        final duplicate = await repository.saveCategory(
+          const FinanceCategory(
+            id: 'food-copy',
+            name: ' food ',
+            description: '',
+          ),
+        );
+        expect(
+          duplicate.fold((failure) => failure, (_) => null),
+          FinanceFailure.duplicateCategory,
+        );
+
+        await _save(
+          repository.saveTransaction(
+            FinanceTransaction(
+              id: 'expense',
+              accountId: 'cash',
+              categoryId: 'food',
+              type: FinanceTransactionType.expense,
+              amountMinorUnits: 100,
+              date: DateTime(2026, 11, 15),
+            ),
+          ),
+        );
+
+        final accountDelete = await repository.deleteAccount('cash');
+        final categoryDelete = await repository.deleteCategory('food');
+        expect(
+          accountDelete.fold((failure) => failure, (_) => null),
+          FinanceFailure.accountInUse,
+        );
+        expect(
+          categoryDelete.fold((failure) => failure, (_) => null),
+          FinanceFailure.categoryInUse,
+        );
+
+        await _save(repository.deleteTransaction('expense'));
+        expect((await repository.deleteAccount('cash')).isRight(), isTrue);
+        expect((await repository.deleteCategory('food')).isRight(), isTrue);
+      },
+    );
+
+    test('prevents duplicate and in-use budgets', () async {
+      await _save(
+        repository.saveCategory(
+          const FinanceCategory(id: 'food', name: 'Food', description: ''),
+        ),
+      );
+      const budget = FinanceBudget(
+        id: 'monthly-food',
+        categoryId: 'food',
+        limitMinorUnits: 10000,
+        period: FinanceBudgetPeriod.monthly,
+      );
+      await _save(repository.saveBudget(budget));
+
+      final duplicate = await repository.saveBudget(
+        const FinanceBudget(
+          id: 'another-monthly-food',
+          categoryId: 'food',
+          limitMinorUnits: 20000,
+          period: FinanceBudgetPeriod.monthly,
+        ),
+      );
+      expect(
+        duplicate.fold((failure) => failure, (_) => null),
+        FinanceFailure.duplicateBudget,
+      );
+
+      await _save(
+        repository.saveAccount(
+          const FinanceAccount(
+            id: 'cash',
+            name: 'Cash',
+            type: FinanceAccountType.cash,
+            initialBalanceMinorUnits: 0,
+          ),
+        ),
+      );
+      await _save(
+        repository.saveTransaction(
+          FinanceTransaction(
+            id: 'expense',
+            accountId: 'cash',
+            categoryId: 'food',
+            type: FinanceTransactionType.expense,
+            amountMinorUnits: 500,
+            date: DateTime.now(),
+          ),
+        ),
+      );
+
+      final blockedDelete = await repository.deleteBudget(budget.id);
+      expect(
+        blockedDelete.fold((failure) => failure, (_) => null),
+        FinanceFailure.budgetInUse,
+      );
+      await _save(repository.deleteTransaction('expense'));
+      expect((await repository.deleteBudget(budget.id)).isRight(), isTrue);
+    });
+
+    test('serializes concurrent writes without losing records', () async {
+      await Future.wait([
+        repository.saveCategory(
+          const FinanceCategory(id: 'food', name: 'Food', description: ''),
+        ),
+        repository.saveCategory(
+          const FinanceCategory(id: 'travel', name: 'Travel', description: ''),
+        ),
+      ]);
+
+      expect((await _load(repository)).categories, hasLength(2));
+    });
+
+    test(
+      'refuses to load corrupt saved data instead of resetting it',
+      () async {
+        store.values['optio_finance_v1_user-1'] = '{bad json';
+
+        final result = await repository.load();
+
+        expect(
+          result.fold((failure) => failure, (_) => null),
+          FinanceFailure.invalidStoredData,
+        );
+        expect(store.values['optio_finance_v1_user-1'], '{bad json');
+      },
+    );
+  });
+
+  test('budget summary counts only current-period expenses', () {
+    final budget = const FinanceBudget(
+      id: 'monthly-food',
+      categoryId: 'food',
+      limitMinorUnits: 10000,
+      period: FinanceBudgetPeriod.monthly,
+    );
+    final snapshot = FinanceSnapshot(
+      categories: const [
+        FinanceCategory(id: 'food', name: 'Food', description: ''),
+      ],
+      transactions: [
+        FinanceTransaction(
+          id: 'current-expense',
+          accountId: 'cash',
+          categoryId: 'food',
+          type: FinanceTransactionType.expense,
+          amountMinorUnits: 6500,
+          date: DateTime(2026, 11, 10),
+        ),
+        FinanceTransaction(
+          id: 'current-income',
+          accountId: 'cash',
+          categoryId: 'food',
+          type: FinanceTransactionType.income,
+          amountMinorUnits: 2000,
+          date: DateTime(2026, 11, 11),
+        ),
+        FinanceTransaction(
+          id: 'prior-month-expense',
+          accountId: 'cash',
+          categoryId: 'food',
+          type: FinanceTransactionType.expense,
+          amountMinorUnits: 5000,
+          date: DateTime(2026, 10, 31),
+        ),
+      ],
+    );
+
+    final summary = FinanceBudgetSummary.calculate(
+      snapshot,
+      budget,
+      DateTime(2026, 11, 20),
+    );
+
+    expect(summary.spentMinorUnits, 6500);
+    expect(summary.remainingMinorUnits, 3500);
+    expect(summary.progress, 0.65);
+    expect(summary.isOverLimit, isFalse);
+  });
+
+  test('snapshot rejects unsupported schema versions', () {
+    expect(
+      () => FinanceSnapshot.fromJson({'schemaVersion': 2}),
+      throwsFormatException,
+    );
+  });
+}
+
+Future<FinanceSnapshot> _save(
+  Future<FinanceResult<FinanceSnapshot>> result,
+) async {
+  return (await result).fold(
+    (failure) => fail('Unexpected repository failure: $failure'),
+    (snapshot) => snapshot,
+  );
+}
+
+Future<FinanceSnapshot> _load(FinanceRepository repository) async {
+  return (await repository.load()).fold(
+    (failure) => fail('Unexpected repository failure: $failure'),
+    (snapshot) => snapshot,
+  );
+}
+
+class _MemoryFinanceStore implements FinanceKeyValueStore {
+  final Map<String, String> values = {};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+}
