@@ -3,11 +3,12 @@
 ## Visión y propósito del proyecto
 
 
----
+El proyecto tiene como objetivo principal desarrollar un sistema modular y escalable que integre un frontend móvil, un backend robusto y un agente de IA capaz de interactuar con diversas herramientas externas mediante el Model Context Protocol (MCP). Se busca garantizar la calidad del código, la seguridad y la internacionalización full-stack desde el inicio del desarrollo.
 
 ## 1. Arquitectura General del Sistema
 El sistema sigue una arquitectura desacoplada orientada a servicios y capacidades agénticas:
 * **Cliente Móvil:** Aplicación multiplataforma en Flutter con arquitectura limpia (Clean Architecture).
+* **Modelo Offline First:** Estrategia de manejo de datos que prioriza el almacenamiento local y sincroniza con el backend cuando hay conectividad disponible.
 * **Backend Core:** API REST/GraphQL y orquestador de agentes desarrollado en TypeScript.
 * **Capa de Herramientas (MCP):** Model Context Protocol (MCP) utilizado para exponer contexto, bases de datos y herramientas externas de forma estandarizada al agente de IA.
 * **Agente de IA:** Sistema autónomo capaz de razonar, planificar y ejecutar herramientas mediante MCP para resolver tareas del usuario.
@@ -39,6 +40,59 @@ lib/
 * **PROHIBIDO** incluir lógica de negocio o llamadas HTTP dentro de los Widgets.
 * Todos los componentes visuales deben soportar modo claro y oscuro (`ThemeData`) y evitar colores hardcodeados.
 * Manejo de errores mediante programación funcional (`fpdart` con tipos `Either<Failure, Success>`).
+
+### 2.4. Validación y Manejo de Errores
+* Todas las entradas del usuario deben ser validadas antes de ser procesadas.
+* Los errores deben ser manejados de manera centralizada y mostrados al usuario de forma amigable.
+* Se debe utilizar `fpdart` para encapsular resultados y errores, evitando excepciones no controladas.
+
+### 2.5. Internacionalización
+
+* Utilizar archivos `.arb` para definir las cadenas de texto en diferentes idiomas.
+* Configurar `flutter_localizations` y `intl` para soportar múltiples idiomas.
+* Evitar hardcodear textos dentro de los Widgets; siempre utilizar las claves definidas en los archivos de internacionalización.
+
+### 2.6. Testing
+
+* Se deben escribir pruebas unitarias para todos los casos de uso y lógica de negocio.
+* Se deben escribir pruebas de integración para los repositorios y controladores.
+* Se recomienda el uso de `flutter_test` y `mocktail` para mocks y pruebas.
+
+### 2.7. Buenas Prácticas de Desarrollo
+* Seguir el principio de responsabilidad única en todos los componentes.
+* Mantener los Widgets lo más puros posible, delegando la lógica de negocio a los Providers/Controllers.
+* Evitar el uso de `BuildContext` fuera de los Widgets.
+* Documentar todas las funciones públicas y clases con comentarios claros.
+* Utilizar `const` siempre que sea posible para mejorar el rendimiento y la inmutabilidad.
+* Evitar el uso de variables globales y mantener el estado localizado siempre que sea posible.
+* Evitar el uso de `setState` directamente en los Widgets; preferir Providers/Controllers para manejar el estado.
+
+### 2.8. Convenciones de Código
+* Seguir la guía de estilo oficial de Dart (`dartfmt` y `analysis_options.yaml`).
+* Nombrar las clases y archivos siguiendo el estilo `PascalCase` y `snake_case` respectivamente.
+* Evitar abreviaciones ambiguas en nombres de variables y funciones.
+* Mantener la consistencia en la organización de imports (`package:` antes de `relative`).
+* Utilizar `final` para variables que no cambian y `var` solo cuando sea necesario.
+* Escribir pruebas para cualquier lógica compleja o crítica.
+
+### 2.9. Ambientes de Desarrollo
+
+* Definir claramente los entornos de desarrollo, prueba y producción.
+* Utilizar archivos de configuración separados para cada entorno.
+* Validar todas las variables de entorno utilizando `Zod` o una herramienta similar.
+* Evitar hardcodear valores específicos de un entorno dentro del código fuente.
+* Utilizar variables de entorno para cualquier configuración que pueda variar entre entornos.
+
+### 2.10. Almacenamiento Local
+
+* Utilizar `SharedPreferences` o `Hive` para almacenamiento local en Flutter.
+* Evitar almacenar información sensible sin cifrado.
+* Mantener la consistencia en la estructura de los datos almacenados localmente.
+* Limpiar el almacenamiento local cuando ya no sea necesario para evitar datos obsoletos.
+
+### 2.11. Autenticación
+
+* La autenticación deberá realizarse usando Firebase Authentication.
 
 ---
 
@@ -85,59 +139,40 @@ src/
 
 ---
 
-## 5. Internacionalización (i18n) Full-Stack
+## 5. Calidad, Testing y Flujo de Trabajo para IA
 
-### 5.1. Reglas en Flutter
-* Uso oficial de `flutter_localizations` e `intl`.
-* **PROHIBIDO** escribir textos visibles para el usuario directamente en el código (`Text("Hola")` es inválido).
-* Todo texto debe provenir de archivos `.arb` (`app_es.arb`, `app_en.arb`, etc.).
-* Las claves en `.arb` deben seguir el formato `camelCase` descriptivo por pantalla: `loginScreenWelcomeTitle`.
-
-### 5.2. Reglas en Backend y Agente de IA
-* El cliente Flutter debe enviar siempre el encabezado HTTP `Accept-Language` (ej. `es-ES`, `en-US`) en cada petición.
-* **Mensajes del Sistema:** Los errores de API y notificaciones deben traducirse en el backend usando `i18next` basándose en el encabezado `Accept-Language`.
-* **Comportamiento del Agente de IA:**
-  * El *System Prompt* del agente debe inyectar dinámicamente el idioma del usuario: `"Responde siempre en el idioma correspondiente al código ISO: {{userLocale}}"`.
-  * Si el usuario cambia de idioma a mitad de una conversación, el agente debe adaptarse inmediatamente en el siguiente turno.
-
----
-
-## 6. Calidad, Testing y Flujo de Trabajo para IA
-
-### 6.1. Pruebas Automatizadas
+### 5.1. Pruebas Automatizadas
 * **Flutter:** Tests unitarios para casos de uso y Riverpod providers; Widget tests para componentes críticos.
 * **Backend/MCP:** Tests unitarios para cada MCP Tool simulando entradas válidas e inválidas.
 
-### 6.2. Protocolo de Generación de Código (Para el Agente de Desarrollo)
+### 5.2. Protocolo de Generación de Código (Para el Agente de Desarrollo)
 Al recibir una nueva tarea o feature, debes seguir este orden:
 1. **Definir Contrato:** Crear/actualizar los esquemas Zod (Backend) y modelos Freezed (Flutter).
 2. **Definir Traducciones:** Agregar las claves necesarias en los archivos `.arb` y `locales/`.
 3. **Implementar MCP/Backend:** Desarrollar la herramienta MCP, lógica del agente o endpoint.
 4. **Implementar UI:** Construir los providers y pantallas en Flutter consumiendo el nuevo contrato.
 
-### Validación de datos
+### 5.4. Pruebas y calidad de código
+* **Cobertura:** Mantener una cobertura mínima del 80% en tests unitarios y de integración.
+* **Linting:** Aplicar reglas estrictas de linting y formateo tanto en Flutter como en el backend.
+* **Revisiones de Código:** Todo cambio debe pasar por revisión de al menos un desarrollador adicional.
+
+### 5.5. Arquitectura de microservicios
+
+### 5.6. Principios no negociables
+
+### 5.8. Rol de la IA
+
+### 5.9. Reglas de negocio estrictas
+
+## 6.Fases del desarrollo
+
+### 6.1. Fase 1 - Documentación de la definición
 
 
-### Pruebas y calidad de código
 
-
-### Arquitectura de microservicios
-
-
-### Principios no negociables
-
-
-### Organización de código
-
-### Rol de la IA
-
-### Reglas de negocio estrictas
-
-## Fases del desarrollo
-
-### Fase 1 - Documentación de la definición
-### Fase 2 - Generación de la aplicación móvil
-### Fase 3 - Generación del backend de la aplicación móvil
-### Fase 4 - Generación del servidor MCP del proyecto
-### Fase 5 - Generación del agente de IA del proyecto
+### 6.2. Fase 2 - Generación de la aplicación móvil
+### 6.3. Fase 3 - Generación del backend de la aplicación móvil
+### 6.4. Fase 4 - Generación del servidor MCP del proyecto
+### 6.5. Fase 5 - Generación del agente de IA del proyecto
 
