@@ -28,12 +28,14 @@ Firebase app options at build time:
 
 ```powershell
 flutter run `
-  --dart-define=FIREBASE_API_KEY=<api-key> `
-  --dart-define=FIREBASE_PROJECT_ID=<project-id> `
-  --dart-define=FIREBASE_MESSAGING_SENDER_ID=<sender-id> `
-  --dart-define=FIREBASE_ANDROID_APP_ID=<android-app-id> `
-  --dart-define=FIREBASE_IOS_APP_ID=<ios-app-id>
+  --dart-define=FIREBASE_API_KEY=AIzaSyCbmyGtYE7kmB9nPlR8Xw8IzpMlqUZumjU `
+  --dart-define=FIREBASE_PROJECT_ID=299647568567 `
+  --dart-define=FIREBASE_MESSAGING_SENDER_ID=299647568567 `
+  --dart-define=FIREBASE_ANDROID_APP_ID=299647568567:android:2f2d4ac8cfa859a5d6db32
 ```
+
+Replace each placeholder with the matching value from your Firebase Android
+app configuration. The iOS app ID is only needed when running on iOS.
 
 These Firebase client settings are not service-account credentials; never put
 private keys or service-account files in the Flutter app.
