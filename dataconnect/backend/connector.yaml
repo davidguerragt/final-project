@@ -1,0 +1,6 @@
+connectorId: backend
+generate:
+  adminNodeSdk:
+    outputDir: ../../functions/src/generated/sql-connect-admin
+    package: "@optio/sql-connect-admin"
+    packageJsonDir: ../../functions

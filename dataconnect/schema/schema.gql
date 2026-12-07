@@ -1,0 +1,97 @@
+enum AccountType {
+  CASH
+  BANK
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+  BOTH
+}
+
+enum BudgetPeriod {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum NotificationType {
+  BUDGET_LIMIT_REACHED
+}
+
+type User @table {
+  id: String! @col(dataType: "text")
+  email: String! @unique
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Profile @table(key: ["user"]) {
+  user: User! @unique
+  firstName: String! @default(value: "")
+  lastName: String! @default(value: "")
+  phone: String
+  address: String
+  language: String! @default(value: "en")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Account @table {
+  id: UUID! @default(expr: "uuidV4()")
+  user: User!
+  name: String!
+  type: AccountType!
+  initialBalanceMinor: Int64! @default(value: 0)
+  currencyCode: String! @col(dataType: "char(3)") @default(value: "USD")
+  bankName: String
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Category @table {
+  id: UUID! @default(expr: "uuidV4()")
+  user: User!
+  name: String!
+  type: CategoryType! @default(value: BOTH)
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Transaction @table {
+  id: UUID! @default(expr: "uuidV4()")
+  account: Account!
+  category: Category!
+  type: TransactionType!
+  amountMinor: Int64!
+  date: Timestamp!
+  description: String! @default(value: "")
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Budget @table {
+  id: UUID! @default(expr: "uuidV4()")
+  user: User!
+  category: Category!
+  limitMinor: Int64!
+  period: BudgetPeriod!
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Notification @table {
+  id: UUID! @default(expr: "uuidV4()")
+  user: User!
+  type: NotificationType!
+  title: String!
+  body: String!
+  metadata: Any!
+  dedupeKey: String! @unique
+  readAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}

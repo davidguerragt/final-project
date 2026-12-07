@@ -1,4 +1,7 @@
 {
+  "dataconnect": {
+    "source": "dataconnect"
+  },
   "functions": {
     "source": "functions",
     "codebase": "default",

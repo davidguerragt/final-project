@@ -1,0 +1,13 @@
+specVersion: "v1"
+serviceId: optio-77fd5-service
+location: us-east4
+schema:
+  source: schema
+  datasource:
+    postgresql:
+      database: optiodb
+      cloudSql:
+        instanceId: optio-77fd5-instance
+      schemaValidation: COMPATIBLE
+connectorDirs:
+  - backend
