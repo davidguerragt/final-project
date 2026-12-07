@@ -8,8 +8,8 @@ La arquitectura de microservicios se basa en la división del sistema en servici
 
 ## 3. Servicios Principales
 ### 3.1. Servicio de Autenticación y Autorización
-* **Responsabilidad**: Gestionar la autenticación de usuarios, emisión de tokens y control de acceso a los recursos del sistema.
-* **Tecnologías**: JWT para tokens, OAuth2 para autorización.
+* **Responsabilidad**: Gestionar la autenticación de usuarios, emisión de tokens y control de acceso a lo                                          s recursos del sistema.
+* **Tecnologías**: JWT para tokens, OAuth2 para autorización.                              
 
 ### 3.2. Servicio de Gestión de Usuarios
 * **Responsabilidad**: Manejar la creación, actualización y eliminación de usuarios, así como la gestión de perfiles y configuraciones.
