@@ -1,0 +1,570 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:fpdart/fpdart.dart';
+import 'package:http/http.dart' as http;
+
+import '../domain/finance_models.dart';
+import '../domain/finance_repository.dart';
+import 'secure_finance_repository.dart';
+
+class FunctionsFinanceRepository implements FinanceRepository {
+  FunctionsFinanceRepository({
+    required SecureFinanceRepository cache,
+    required FunctionsFinanceApi api,
+  }) : _cache = cache,
+       _api = api;
+
+  final SecureFinanceRepository _cache;
+  final FunctionsFinanceApi _api;
+
+  Future<bool> hasPendingChanges() async {
+    final result = await _cache.loadCacheState();
+    return result.fold(
+      (_) => false,
+      (state) => state.baseline == null
+          ? !_isEmpty(state.snapshot)
+          : state.snapshot != state.baseline,
+    );
+  }
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> load() async {
+    final cached = await _cache.loadCacheState();
+    final cacheState = cached.fold<FinanceCacheState?>(
+      (_) => null,
+      (state) => state,
+    );
+    if (cacheState == null) {
+      return cached.fold(
+        (failure) => Left(failure),
+        (_) => const Left(FinanceFailure.invalidStoredData),
+      );
+    }
+
+    try {
+      return Right(await _synchronize(cacheState));
+    } on _FunctionsFailure catch (error) {
+      if ((error.failure == FinanceFailure.backendUnavailable ||
+              error.failure == FinanceFailure.authenticationRequired ||
+              error.failure == FinanceFailure.syncRejected) &&
+          _hasCachedData(cacheState)) {
+        return Right(cacheState.snapshot);
+      }
+      return Left(error.failure);
+    } on http.ClientException {
+      return _offlineLoad(cacheState);
+    } on TimeoutException {
+      return _offlineLoad(cacheState);
+    } on FormatException {
+      return const Left(FinanceFailure.syncRejected);
+    }
+  }
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> saveAccount(FinanceAccount account) =>
+      _saveLocally(() => _cache.saveAccount(account));
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> deleteAccount(String accountId) =>
+      _saveLocally(() => _cache.deleteAccount(accountId));
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> saveCategory(
+    FinanceCategory category,
+  ) => _saveLocally(() => _cache.saveCategory(category));
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> deleteCategory(String categoryId) =>
+      _saveLocally(() => _cache.deleteCategory(categoryId));
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> saveTransaction(
+    FinanceTransaction transaction,
+  ) => _saveLocally(() => _cache.saveTransaction(transaction));
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> deleteTransaction(
+    String transactionId,
+  ) => _saveLocally(() => _cache.deleteTransaction(transactionId));
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> saveBudget(FinanceBudget budget) =>
+      _saveLocally(() => _cache.saveBudget(budget));
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> deleteBudget(String budgetId) =>
+      _saveLocally(() => _cache.deleteBudget(budgetId));
+
+  Future<FinanceResult<FinanceSnapshot>> _saveLocally(
+    Future<FinanceResult<FinanceSnapshot>> Function() operation,
+  ) async {
+    final saved = await operation();
+    return saved.fold((failure) async => Left(failure), (_) async {
+      final result = await _cache.loadCacheState();
+      final state = result.fold<FinanceCacheState?>(
+        (_) => null,
+        (value) => value,
+      );
+      if (state == null) return const Left(FinanceFailure.storageUnavailable);
+      try {
+        return Right(await _synchronize(state));
+      } on _FunctionsFailure catch (error) {
+        return Left(
+          error.failure == FinanceFailure.backendUnavailable
+              ? FinanceFailure.syncPending
+              : error.failure,
+        );
+      } on http.ClientException {
+        return const Left(FinanceFailure.syncPending);
+      } on TimeoutException {
+        return const Left(FinanceFailure.syncPending);
+      } on FormatException {
+        return const Left(FinanceFailure.syncRejected);
+      }
+    });
+  }
+
+  Future<FinanceSnapshot> _synchronize(FinanceCacheState state) async {
+    final remote = await _api.load();
+    final desired = state.baseline == null
+        ? _mergeInitial(state.snapshot, remote)
+        : _mergeChanges(state.baseline!, state.snapshot, remote);
+    await _pushChanges(desired, remote);
+    final latestResult = await _cache.loadCacheState();
+    final latest = latestResult.fold<FinanceCacheState?>(
+      (_) => null,
+      (value) => value,
+    );
+    if (latest == null) {
+      throw const _FunctionsFailure(FinanceFailure.storageUnavailable);
+    }
+    if (latest.snapshot != state.snapshot ||
+        latest.baseline != state.baseline) {
+      return _synchronize(latest);
+    }
+    final result = await _cache.storeSyncedState(
+      desired,
+      desired,
+      expectedSnapshot: state.snapshot,
+      expectedBaseline: state.baseline,
+    );
+    return result.fold((failure) => throw _FunctionsFailure(failure), (
+      stored,
+    ) async {
+      if (stored) return desired;
+      final latest = await _cache.loadCacheState();
+      return latest.fold(
+        (failure) => throw _FunctionsFailure(failure),
+        (nextState) => _synchronize(nextState),
+      );
+    });
+  }
+
+  Future<void> _pushChanges(
+    FinanceSnapshot desired,
+    FinanceSnapshot remote,
+  ) async {
+    for (final value in desired.accounts) {
+      if (!_containsEqual(remote.accounts, value, (item) => item.id)) {
+        await _api.upsertAccount(value);
+      }
+    }
+    for (final value in desired.categories) {
+      if (!_containsEqual(remote.categories, value, (item) => item.id)) {
+        await _api.upsertCategory(value);
+      }
+    }
+    for (final value in desired.transactions) {
+      if (!_containsEqual(remote.transactions, value, (item) => item.id)) {
+        await _api.upsertTransaction(value);
+      }
+    }
+    for (final value in desired.budgets) {
+      if (!_containsEqual(remote.budgets, value, (item) => item.id)) {
+        await _api.upsertBudget(value);
+      }
+    }
+
+    for (final value in remote.transactions) {
+      if (!desired.transactions.any((item) => item.id == value.id)) {
+        await _api.delete('finance', 'transactions', value.id);
+      }
+    }
+    for (final value in remote.budgets) {
+      if (!desired.budgets.any((item) => item.id == value.id)) {
+        await _api.delete('budgets', 'budgets', value.id);
+      }
+    }
+    for (final value in remote.accounts) {
+      if (!desired.accounts.any((item) => item.id == value.id)) {
+        await _api.delete('finance', 'accounts', value.id);
+      }
+    }
+    for (final value in remote.categories) {
+      if (!desired.categories.any((item) => item.id == value.id)) {
+        await _api.delete('finance', 'categories', value.id);
+      }
+    }
+  }
+
+  FinanceSnapshot _mergeInitial(FinanceSnapshot local, FinanceSnapshot remote) {
+    if (_isEmpty(local)) return remote;
+    return _mergeById(remote, local);
+  }
+
+  FinanceSnapshot _mergeChanges(
+    FinanceSnapshot baseline,
+    FinanceSnapshot local,
+    FinanceSnapshot remote,
+  ) {
+    return FinanceSnapshot(
+      accounts: _mergeCollection(
+        baseline.accounts,
+        local.accounts,
+        remote.accounts,
+        (item) => item.id,
+      ),
+      categories: _mergeCollection(
+        baseline.categories,
+        local.categories,
+        remote.categories,
+        (item) => item.id,
+      ),
+      transactions: _mergeCollection(
+        baseline.transactions,
+        local.transactions,
+        remote.transactions,
+        (item) => item.id,
+      ),
+      budgets: _mergeCollection(
+        baseline.budgets,
+        local.budgets,
+        remote.budgets,
+        (item) => item.id,
+      ),
+    );
+  }
+
+  FinanceSnapshot _mergeById(FinanceSnapshot first, FinanceSnapshot second) {
+    return FinanceSnapshot(
+      accounts: _mergeLists(first.accounts, second.accounts, (item) => item.id),
+      categories: _mergeLists(
+        first.categories,
+        second.categories,
+        (item) => item.id,
+      ),
+      transactions: _mergeLists(
+        first.transactions,
+        second.transactions,
+        (item) => item.id,
+      ),
+      budgets: _mergeLists(first.budgets, second.budgets, (item) => item.id),
+    );
+  }
+
+  List<T> _mergeCollection<T>(
+    List<T> baseline,
+    List<T> local,
+    List<T> remote,
+    String Function(T value) idOf,
+  ) {
+    final baselineById = {for (final item in baseline) idOf(item): item};
+    final localById = {for (final item in local) idOf(item): item};
+    final remoteById = {for (final item in remote) idOf(item): item};
+    final result = <String, T>{};
+    for (final id in {
+      ...baselineById.keys,
+      ...localById.keys,
+      ...remoteById.keys,
+    }) {
+      final localChanged = localById[id] != baselineById[id];
+      final selected = localChanged ? localById[id] : remoteById[id];
+      if (selected != null) result[id] = selected;
+    }
+    return result.values.toList();
+  }
+
+  List<T> _mergeLists<T>(
+    List<T> first,
+    List<T> second,
+    String Function(T value) idOf,
+  ) {
+    final result = {for (final item in first) idOf(item): item};
+    result.addAll({for (final item in second) idOf(item): item});
+    return result.values.toList();
+  }
+
+  bool _containsEqual<T>(
+    List<T> values,
+    T value,
+    String Function(T item) idOf,
+  ) {
+    for (final item in values) {
+      if (idOf(item) == idOf(value)) return item == value;
+    }
+    return false;
+  }
+
+  bool _isEmpty(FinanceSnapshot snapshot) =>
+      snapshot.accounts.isEmpty &&
+      snapshot.categories.isEmpty &&
+      snapshot.transactions.isEmpty &&
+      snapshot.budgets.isEmpty;
+
+  bool _hasCachedData(FinanceCacheState state) =>
+      state.baseline != null || !_isEmpty(state.snapshot);
+
+  FinanceResult<FinanceSnapshot> _offlineLoad(FinanceCacheState state) {
+    if (_hasCachedData(state)) return Right(state.snapshot);
+    return const Left(FinanceFailure.backendUnavailable);
+  }
+}
+
+class FunctionsFinanceApi {
+  FunctionsFinanceApi({
+    required String projectId,
+    required Future<String?> Function() getIdToken,
+    required http.Client client,
+    String region = 'us-east4',
+  }) : _financeUrl = Uri.https(
+         '$region-$projectId.cloudfunctions.net',
+         'financeService',
+       ),
+       _budgetsUrl = Uri.https(
+         '$region-$projectId.cloudfunctions.net',
+         'budgetService',
+       ),
+       _getIdToken = getIdToken,
+       _client = client;
+
+  final Uri _financeUrl;
+  final Uri _budgetsUrl;
+  final Future<String?> Function() _getIdToken;
+  final http.Client _client;
+
+  Future<FinanceSnapshot> load() async {
+    final values = await Future.wait([
+      _request('GET', 'finance', 'accounts'),
+      _request('GET', 'finance', 'categories'),
+      _request('GET', 'finance', 'transactions'),
+      _request('GET', 'budgets', 'budgets'),
+    ]);
+    return FinanceSnapshot(
+      accounts: _list(values[0]).map(_accountFromJson).toList(),
+      categories: _list(values[1]).map(_categoryFromJson).toList(),
+      transactions: _list(values[2]).map(_transactionFromJson).toList(),
+      budgets: _list(values[3]).map(_budgetFromJson).toList(),
+    );
+  }
+
+  Future<void> upsertAccount(FinanceAccount account) async {
+    await _request(
+      'POST',
+      'finance',
+      'accounts',
+      body: {
+        'id': account.id,
+        'name': account.name,
+        'type': account.type.name.toUpperCase(),
+        'initialBalanceMinor': account.initialBalanceMinorUnits,
+        'currencyCode': 'USD',
+        'bankName': account.bankName,
+      },
+    );
+  }
+
+  Future<void> upsertCategory(FinanceCategory category) async {
+    await _request(
+      'POST',
+      'finance',
+      'categories',
+      body: {
+        'id': category.id,
+        'name': category.name,
+        'description': category.description,
+        'type': 'BOTH',
+      },
+    );
+  }
+
+  Future<void> upsertTransaction(FinanceTransaction transaction) async {
+    await _request(
+      'POST',
+      'finance',
+      'transactions',
+      body: {
+        'id': transaction.id,
+        'accountId': transaction.accountId,
+        'categoryId': transaction.categoryId,
+        'type': transaction.type.name.toUpperCase(),
+        'amountMinor': transaction.amountMinorUnits,
+        'date': transaction.date.toUtc().toIso8601String(),
+        'description': transaction.description,
+      },
+    );
+  }
+
+  Future<void> upsertBudget(FinanceBudget budget) async {
+    await _request(
+      'POST',
+      'budgets',
+      'budgets',
+      body: {
+        'id': budget.id,
+        'categoryId': budget.categoryId,
+        'limitMinor': budget.limitMinorUnits,
+        'period': budget.period.name.toUpperCase(),
+      },
+    );
+  }
+
+  Future<void> delete(String service, String collection, String id) async {
+    await _request('DELETE', service, '$collection/$id');
+  }
+
+  Future<Object?> _request(
+    String method,
+    String service,
+    String path, {
+    Map<String, Object?>? body,
+  }) async {
+    final token = await _getIdToken();
+    if (token == null || token.isEmpty) {
+      throw const _FunctionsFailure(FinanceFailure.authenticationRequired);
+    }
+
+    final base = service == 'finance' ? _financeUrl : _budgetsUrl;
+    final uri = base.replace(path: '${base.path}/v1/$path');
+    final headers = {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    final request = switch (method) {
+      'GET' => _client.get(uri, headers: headers),
+      'POST' => _client.post(uri, headers: headers, body: jsonEncode(body)),
+      'DELETE' => _client.delete(uri, headers: headers),
+      _ => throw ArgumentError.value(method, 'method'),
+    };
+    final response = await request.timeout(const Duration(seconds: 20));
+    if (method == 'DELETE' && response.statusCode == 404) return null;
+    if (response.statusCode == 404) {
+      throw const _FunctionsFailure(FinanceFailure.backendUnavailable);
+    }
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw const _FunctionsFailure(FinanceFailure.authenticationRequired);
+    }
+    if (response.statusCode >= 500) {
+      throw const _FunctionsFailure(FinanceFailure.backendUnavailable);
+    }
+    final decoded = jsonDecode(response.body);
+    final envelope = _object(decoded);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final error = _object(envelope['error']);
+      throw _FunctionsFailure(_mapError(error['code'] as String?));
+    }
+    if (envelope['success'] != true) {
+      throw const _FunctionsFailure(FinanceFailure.syncRejected);
+    }
+    return envelope['data'];
+  }
+
+  List<Object?> _list(Object? value) {
+    if (value is List<Object?>) return value;
+    throw const FormatException('Expected an array from Functions.');
+  }
+
+  Map<String, Object?> _object(Object? value) {
+    if (value is Map<String, Object?>) return value;
+    throw const FormatException('Expected an object from Functions.');
+  }
+
+  FinanceAccount _accountFromJson(Object? value) {
+    final json = _object(value);
+    return FinanceAccount(
+      id: json['id']! as String,
+      name: json['name']! as String,
+      type: _accountType(json['type']! as String),
+      initialBalanceMinorUnits: _minorUnits(json['initialBalanceMinor']),
+      bankName: json['bankName'] as String?,
+    );
+  }
+
+  FinanceCategory _categoryFromJson(Object? value) {
+    final json = _object(value);
+    return FinanceCategory(
+      id: json['id']! as String,
+      name: json['name']! as String,
+      description: json['description'] as String? ?? '',
+    );
+  }
+
+  FinanceTransaction _transactionFromJson(Object? value) {
+    final json = _object(value);
+    return FinanceTransaction(
+      id: json['id']! as String,
+      accountId: json['accountId']! as String,
+      categoryId: json['categoryId']! as String,
+      type: _transactionType(json['type']! as String),
+      amountMinorUnits: _minorUnits(json['amountMinor']),
+      date: DateTime.parse(json['date']! as String).toLocal(),
+      description: json['description'] as String? ?? '',
+    );
+  }
+
+  FinanceBudget _budgetFromJson(Object? value) {
+    final json = _object(value);
+    return FinanceBudget(
+      id: json['id']! as String,
+      categoryId: json['categoryId']! as String,
+      limitMinorUnits: _minorUnits(json['limitMinor']),
+      period: _budgetPeriod(json['period']! as String),
+    );
+  }
+
+  int _minorUnits(Object? value) {
+    if (value is int) return value;
+    if (value is String) return int.parse(value);
+    throw const FormatException('Invalid monetary value from Functions.');
+  }
+
+  FinanceAccountType _accountType(String value) => switch (value) {
+    'CASH' => FinanceAccountType.cash,
+    'BANK' => FinanceAccountType.bank,
+    _ => throw const FormatException('Invalid account type from Functions.'),
+  };
+
+  FinanceTransactionType _transactionType(String value) => switch (value) {
+    'INCOME' => FinanceTransactionType.income,
+    'EXPENSE' => FinanceTransactionType.expense,
+    _ => throw const FormatException(
+      'Invalid transaction type from Functions.',
+    ),
+  };
+
+  FinanceBudgetPeriod _budgetPeriod(String value) => switch (value) {
+    'WEEKLY' => FinanceBudgetPeriod.weekly,
+    'MONTHLY' => FinanceBudgetPeriod.monthly,
+    'YEARLY' => FinanceBudgetPeriod.yearly,
+    _ => throw const FormatException('Invalid budget period from Functions.'),
+  };
+
+  FinanceFailure _mapError(String? code) => switch (code) {
+    'ACCOUNT_IN_USE' => FinanceFailure.accountInUse,
+    'CATEGORY_IN_USE' => FinanceFailure.categoryInUse,
+    'BUDGET_IN_USE' => FinanceFailure.budgetInUse,
+    'DUPLICATE_CATEGORY' ||
+    'CATEGORY_EXISTS' => FinanceFailure.duplicateCategory,
+    'DUPLICATE_BUDGET' || 'BUDGET_EXISTS' => FinanceFailure.duplicateBudget,
+    'ACCOUNT_NOT_FOUND' ||
+    'CATEGORY_NOT_FOUND' => FinanceFailure.invalidTransaction,
+    _ => FinanceFailure.syncRejected,
+  };
+}
+
+class _FunctionsFailure implements Exception {
+  const _FunctionsFailure(this.failure);
+
+  final FinanceFailure failure;
+}

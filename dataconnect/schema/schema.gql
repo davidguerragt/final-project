@@ -31,8 +31,9 @@ type User @table {
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
-type Profile @table(key: ["user"]) {
-  user: User! @unique
+type Profile @table(key: ["userId"]) {
+  userId: String!
+  user: User! @ref(fields: "userId")
   firstName: String! @default(value: "")
   lastName: String! @default(value: "")
   phone: String
@@ -41,9 +42,10 @@ type Profile @table(key: ["user"]) {
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
-type Account @table {
+type Account @table @index(fields: ["userId", "createdAt"]) {
   id: UUID! @default(expr: "uuidV4()")
-  user: User!
+  userId: String!
+  user: User! @ref(fields: "userId")
   name: String!
   type: AccountType!
   initialBalanceMinor: Int64! @default(value: 0)
@@ -53,19 +55,26 @@ type Account @table {
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
-type Category @table {
+type Category @table @unique(fields: ["userId", "name"]) @index(fields: ["userId"]) {
   id: UUID! @default(expr: "uuidV4()")
-  user: User!
+  userId: String!
+  user: User! @ref(fields: "userId")
   name: String!
+  description: String! @default(value: "")
   type: CategoryType! @default(value: BOTH)
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
-type Transaction @table {
+type Transaction
+  @table
+  @index(fields: ["accountId", "date"])
+  @index(fields: ["categoryId", "date"]) {
   id: UUID! @default(expr: "uuidV4()")
-  account: Account!
-  category: Category!
+  accountId: UUID!
+  account: Account! @ref(fields: "accountId")
+  categoryId: UUID!
+  category: Category! @ref(fields: "categoryId")
   type: TransactionType!
   amountMinor: Int64!
   date: Timestamp!
@@ -74,19 +83,24 @@ type Transaction @table {
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
-type Budget @table {
+type Budget @table
+  @unique(fields: ["userId", "categoryId", "period"])
+  @index(fields: ["userId"]) {
   id: UUID! @default(expr: "uuidV4()")
-  user: User!
-  category: Category!
+  userId: String!
+  user: User! @ref(fields: "userId")
+  categoryId: UUID!
+  category: Category! @ref(fields: "categoryId")
   limitMinor: Int64!
   period: BudgetPeriod!
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
-type Notification @table {
+type Notification @table @index(fields: ["userId", "readAt", "createdAt"]) {
   id: UUID! @default(expr: "uuidV4()")
-  user: User!
+  userId: String!
+  user: User! @ref(fields: "userId")
   type: NotificationType!
   title: String!
   body: String!

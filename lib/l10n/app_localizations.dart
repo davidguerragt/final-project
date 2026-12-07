@@ -728,6 +728,30 @@ abstract class AppLocalizations {
   /// **'Los datos guardados no se pudieron leer. No se modificaron.'**
   String get financeDataError;
 
+  /// No description provided for @financeBackendUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'El servicio financiero no está disponible y no hay una copia local.'**
+  String get financeBackendUnavailable;
+
+  /// No description provided for @financeAuthenticationRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Inicia sesión otra vez para sincronizar tus datos financieros.'**
+  String get financeAuthenticationRequired;
+
+  /// No description provided for @financeSyncPending.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardado en este dispositivo. Se sincronizará al recuperar la conexión.'**
+  String get financeSyncPending;
+
+  /// No description provided for @financeSyncRejected.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardado en este dispositivo, pero el servidor rechazó el cambio. Revísalo e inténtalo de nuevo.'**
+  String get financeSyncRejected;
+
   /// No description provided for @amountMustBePositive.
   ///
   /// In es, this message translates to:

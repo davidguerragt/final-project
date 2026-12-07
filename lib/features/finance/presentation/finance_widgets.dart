@@ -39,6 +39,12 @@ String financeFailureMessage(BuildContext context, FinanceFailure failure) {
     FinanceFailure.budgetInUse => localizations.budgetInUse,
     FinanceFailure.storageUnavailable => localizations.financeStorageError,
     FinanceFailure.invalidStoredData => localizations.financeDataError,
+    FinanceFailure.backendUnavailable =>
+      localizations.financeBackendUnavailable,
+    FinanceFailure.authenticationRequired =>
+      localizations.financeAuthenticationRequired,
+    FinanceFailure.syncPending => localizations.financeSyncPending,
+    FinanceFailure.syncRejected => localizations.financeSyncRejected,
   };
 }
 
@@ -97,6 +103,7 @@ class FinanceScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final localizations = context.l10n;
+    final syncPending = ref.watch(financeSyncPendingProvider).value ?? false;
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
@@ -133,7 +140,18 @@ class FinanceScaffold extends ConsumerWidget {
           ),
         ],
       ),
-      body: body,
+      body: Column(
+        children: [
+          if (syncPending)
+            Container(
+              width: double.infinity,
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(localizations.financeSyncPending),
+            ),
+          Expanded(child: body),
+        ],
+      ),
       floatingActionButton: floatingActionButton,
       bottomNavigationBar: NavigationBar(
         selectedIndex: section.index,

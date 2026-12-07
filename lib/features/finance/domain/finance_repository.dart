@@ -14,6 +14,10 @@ enum FinanceFailure {
   budgetInUse,
   storageUnavailable,
   invalidStoredData,
+  backendUnavailable,
+  authenticationRequired,
+  syncPending,
+  syncRejected,
 }
 
 typedef FinanceResult<T> = Either<FinanceFailure, T>;

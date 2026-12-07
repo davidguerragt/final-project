@@ -1,9 +1,8 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../l10n/app_localizations_context.dart';
+import '../domain/finance_id.dart';
 import '../domain/finance_models.dart';
 import 'finance_widgets.dart';
 
@@ -73,7 +72,7 @@ class _AccountEditorState extends State<_AccountEditor> {
     Navigator.pop(
       context,
       FinanceAccount(
-        id: widget.account?.id ?? _newFinanceId(),
+        id: widget.account?.id ?? newFinanceId(),
         name: _nameController.text.trim(),
         type: _type,
         initialBalanceMinorUnits: balance,
@@ -215,6 +214,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
   Widget build(BuildContext context) {
     final localizations = context.l10n;
     return AlertDialog(
+      scrollable: true,
       title: Text(
         widget.category == null
             ? localizations.addCategory
@@ -236,7 +236,9 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _descriptionController,
-              decoration: InputDecoration(labelText: localizations.description),
+              decoration: InputDecoration(
+                labelText: localizations.description,
+              ),
               textCapitalization: TextCapitalization.sentences,
               maxLines: 3,
               maxLength: 200,
@@ -249,7 +251,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
         Navigator.pop(
           context,
           FinanceCategory(
-            id: widget.category?.id ?? _newFinanceId(),
+            id: widget.category?.id ?? newFinanceId(),
             name: _nameController.text.trim(),
             description: _descriptionController.text.trim(),
           ),
@@ -337,7 +339,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
     Navigator.pop(
       context,
       FinanceTransaction(
-        id: widget.transaction?.id ?? _newFinanceId(),
+        id: widget.transaction?.id ?? newFinanceId(),
         accountId: _accountId!,
         categoryId: _categoryId!,
         type: _type,
@@ -517,7 +519,7 @@ class _BudgetEditorState extends State<_BudgetEditor> {
     Navigator.pop(
       context,
       FinanceBudget(
-        id: widget.budget?.id ?? _newFinanceId(),
+        id: widget.budget?.id ?? newFinanceId(),
         categoryId: _categoryId!,
         limitMinorUnits: amount,
         period: _period,
@@ -529,6 +531,7 @@ class _BudgetEditorState extends State<_BudgetEditor> {
   Widget build(BuildContext context) {
     final localizations = context.l10n;
     return AlertDialog(
+      scrollable: true,
       title: Text(
         widget.budget == null
             ? localizations.addBudget
@@ -558,7 +561,9 @@ class _BudgetEditorState extends State<_BudgetEditor> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _amountController,
-              decoration: InputDecoration(labelText: localizations.budgetLimit),
+              decoration: InputDecoration(
+                labelText: localizations.budgetLimit,
+              ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -616,12 +621,4 @@ int? _parseNonNegativeAmount(String value) {
   final amount = double.tryParse(normalized);
   if (amount == null || !amount.isFinite || amount < 0) return null;
   return (amount * 100).round();
-}
-
-String _newFinanceId() {
-  final random = Random.secure();
-  return List.generate(
-    4,
-    (_) => random.nextInt(0x100000000).toRadixString(16).padLeft(8, '0'),
-  ).join();
 }

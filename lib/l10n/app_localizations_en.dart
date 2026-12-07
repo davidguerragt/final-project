@@ -338,6 +338,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Saved data could not be read. It was not changed.';
 
   @override
+  String get financeBackendUnavailable =>
+      'The finance service is unavailable and there is no local copy yet.';
+
+  @override
+  String get financeAuthenticationRequired =>
+      'Sign in again to synchronize your finance data.';
+
+  @override
+  String get financeSyncPending =>
+      'Saved on this device. Waiting for a connection to sync.';
+
+  @override
+  String get financeSyncRejected =>
+      'Saved on this device, but the server rejected the change. Review it and try again.';
+
+  @override
   String get amountMustBePositive => 'Enter an amount greater than zero.';
 
   @override

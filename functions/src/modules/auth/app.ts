@@ -1,4 +1,4 @@
-import type { PrismaClient } from '../../generated/prisma/client';
+import type { DataConnect } from 'firebase-admin/data-connect';
 import type { FastifyInstance } from 'fastify';
 
 import type { AuthGateway } from '../../shared/auth';
@@ -6,7 +6,7 @@ import { principalOf } from '../../shared/auth';
 import { createServiceApp, sendSuccess } from '../../shared/http';
 
 export function createAuthServiceApp(
-  _prisma: PrismaClient,
+  _dc: DataConnect,
   authGateway: AuthGateway,
 ): FastifyInstance {
   const app = createServiceApp(authGateway);

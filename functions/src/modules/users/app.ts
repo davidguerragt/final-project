@@ -1,7 +1,8 @@
-import type { Prisma, PrismaClient } from '../../generated/prisma/client';
+import type { DataConnect } from 'firebase-admin/data-connect';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
+import { deleteUser, getUser, upsertProfile } from '@optio/sql-connect-admin';
 import type { AuthGateway } from '../../shared/auth';
 import { principalOf } from '../../shared/auth';
 import { ApiError } from '../../shared/errors';
@@ -25,38 +26,24 @@ const deleteConfirmation = 'DELETE ACCOUNT';
 const recentAuthenticationWindowSeconds = 5 * 60;
 
 export function createUserServiceApp(
-  prisma: PrismaClient,
+  dc: DataConnect,
   authGateway: AuthGateway,
 ): FastifyInstance {
   const app = createServiceApp(authGateway);
 
   app.get('/v1/users/me', async (request, reply) => {
     const principal = principalOf(request);
-    await ensureUserRecord(prisma, principal);
-    const user = await prisma.user.findUniqueOrThrow({
-      where: { id: principal.uid },
-      include: { profile: true },
-    });
+    const user = await ensureUserRecord(dc, principal);
     return sendSuccess(reply, user);
   });
 
   app.put('/v1/users/me', async (request, reply) => {
     const principal = principalOf(request);
     const input = parse(profileSchema, request.body ?? {});
-    await ensureUserRecord(prisma, principal);
-    const user = await prisma.user.update({
-      where: { id: principal.uid },
-      data: {
-        profile: {
-          upsert: {
-            create: input,
-            update: input,
-          },
-        },
-      },
-      include: { profile: true },
-    });
-    return sendSuccess(reply, user);
+    const user = await ensureUserRecord(dc, principal);
+    await saveProfile(dc, principal.uid, user.profile, input);
+    const updated = (await getUser(dc, { id: principal.uid })).data.user;
+    return sendSuccess(reply, updated);
   });
 
   app.patch('/v1/users/me', async (request, reply) => {
@@ -66,20 +53,10 @@ export function createUserServiceApp(
       throw new ApiError(400, 'EMPTY_UPDATE', 'Provide at least one profile field.');
     }
 
-    await ensureUserRecord(prisma, principal);
-    const user = await prisma.user.update({
-      where: { id: principal.uid },
-      data: {
-        profile: {
-          upsert: {
-            create: input,
-            update: input,
-          },
-        },
-      },
-      include: { profile: true },
-    });
-    return sendSuccess(reply, user);
+    const user = await ensureUserRecord(dc, principal);
+    await saveProfile(dc, principal.uid, user.profile, input);
+    const updated = (await getUser(dc, { id: principal.uid })).data.user;
+    return sendSuccess(reply, updated);
   });
 
   app.delete('/v1/users/me', async (request, reply) => {
@@ -97,7 +74,7 @@ export function createUserServiceApp(
       );
     }
 
-    await deleteUserData(prisma, principal.uid);
+    await deleteUser(dc, { id: principal.uid });
     await authGateway.deleteUser(principal.uid);
     return sendSuccess(reply, { deleted: true });
   });
@@ -105,18 +82,25 @@ export function createUserServiceApp(
   return app;
 }
 
-async function deleteUserData(
-  prisma: PrismaClient,
+async function saveProfile(
+  dc: DataConnect,
   userId: string,
+  current: {
+    firstName: string;
+    lastName: string;
+    phone?: string | null;
+    address?: string | null;
+    language: string;
+  } | null | undefined,
+  input: z.infer<typeof profileSchema>,
 ): Promise<void> {
-  await prisma.$transaction(async (transaction: Prisma.TransactionClient) => {
-    await transaction.transaction.deleteMany({
-      where: { account: { userId } },
-    });
-    await transaction.budget.deleteMany({ where: { userId } });
-    await transaction.notification.deleteMany({ where: { userId } });
-    await transaction.account.deleteMany({ where: { userId } });
-    await transaction.category.deleteMany({ where: { userId } });
-    await transaction.user.deleteMany({ where: { id: userId } });
+  await upsertProfile(dc, {
+    userId,
+    firstName: input.firstName ?? current?.firstName ?? '',
+    lastName: input.lastName ?? current?.lastName ?? '',
+    phone: input.phone === undefined ? current?.phone ?? null : input.phone,
+    address: input.address === undefined ? current?.address ?? null : input.address,
+    language: input.language ?? current?.language ?? 'en',
+    now: new Date().toISOString(),
   });
 }

@@ -1,14 +1,16 @@
-import type {
-  Budget,
-  BudgetPeriod,
-  Prisma,
-  PrismaClient,
-} from '../../generated/prisma/client';
+import type { DataConnect } from 'firebase-admin/data-connect';
 
-type BudgetDataClient = Pick<
-  Prisma.TransactionClient,
-  'budget' | 'transaction' | 'notification' | 'user'
->;
+import {
+  NotificationType as SqlNotificationType,
+  getNotificationByDedupeKey,
+  getUser,
+  insertNotification,
+  listBudgetTransactions,
+  listBudgets,
+  updateNotificationAlert,
+} from '@optio/sql-connect-admin';
+
+export type BudgetPeriod = 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 
 export interface PeriodRange {
   start: Date;
@@ -43,78 +45,78 @@ export function budgetPeriodRange(
 }
 
 export async function getBudgetSpent(
-  prisma: Pick<PrismaClient, 'transaction'>,
-  budget: Pick<Budget, 'categoryId' | 'period' | 'userId'>,
+  dc: DataConnect,
+  budget: {
+    categoryId: string;
+    period: BudgetPeriod;
+    userId: string;
+  },
   date: Date,
 ): Promise<bigint> {
   const { start, end } = budgetPeriodRange(budget.period, date);
-  const result = await prisma.transaction.aggregate({
-    where: {
-      categoryId: budget.categoryId,
-      type: 'EXPENSE',
-      date: { gte: start, lt: end },
-      account: { userId: budget.userId },
-    },
-    _sum: { amountMinor: true },
+  const { data } = await listBudgetTransactions(dc, {
+    userId: budget.userId,
+    categoryId: budget.categoryId,
+    start: start.toISOString(),
+    end: end.toISOString(),
+    limit: 1000,
   });
-  return result._sum.amountMinor ?? 0n;
+  return data.transactions.reduce(
+    (total, transaction) => total + BigInt(transaction.amountMinor),
+    0n,
+  );
 }
 
 export async function createBudgetAlerts(
-  prisma: BudgetDataClient,
+  dc: DataConnect,
   userId: string,
   date: Date,
 ): Promise<void> {
-  const budgets = await prisma.budget.findMany({
-    where: { userId },
-    include: { category: { select: { name: true } } },
+  const { data: budgetData } = await listBudgets(dc, {
+    userId,
+    limit: 1000,
   });
-  if (budgets.length === 0) return;
+  if (budgetData.budgets.length === 0) return;
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { profile: { select: { language: true } } },
-  });
-  const language = user?.profile?.language ?? 'en';
+  const { data: userData } = await getUser(dc, { id: userId });
+  const language = userData.user?.profile?.language ?? 'en';
 
-  for (const budget of budgets) {
-    const spent = await getBudgetSpent(prisma, budget, date);
-    if (spent < budget.limitMinor) continue;
+  for (const budget of budgetData.budgets) {
+    const spent = await getBudgetSpent(dc, budget, date);
+    if (spent < BigInt(budget.limitMinor)) continue;
 
     const { start } = budgetPeriodRange(budget.period, date);
     const dedupeKey = `budget:${budget.id}:${start.toISOString()}`;
     const isSpanish = language === 'es';
-    await prisma.notification.upsert({
-      where: { dedupeKey },
-      create: {
-        userId,
-        type: 'BUDGET_LIMIT_REACHED',
-        title: isSpanish ? 'Límite de presupuesto alcanzado' : 'Budget limit reached',
-        body: isSpanish
-          ? `El gasto en ${budget.category.name} alcanzó el límite configurado.`
-          : `Spending in ${budget.category.name} reached its configured limit.`,
-        metadata: {
-          budgetId: budget.id,
-          categoryId: budget.categoryId,
-          periodStart: start.toISOString(),
-          spentMinorUnits: spent.toString(),
-          limitMinorUnits: budget.limitMinor.toString(),
-        },
-        dedupeKey,
-      },
-      update: {
-        body: isSpanish
-          ? `El gasto en ${budget.category.name} alcanzó el límite configurado.`
-          : `Spending in ${budget.category.name} reached its configured limit.`,
-        metadata: {
-          budgetId: budget.id,
-          categoryId: budget.categoryId,
-          periodStart: start.toISOString(),
-          spentMinorUnits: spent.toString(),
-          limitMinorUnits: budget.limitMinor.toString(),
-        },
-        readAt: null,
-      },
+    const body = isSpanish
+      ? `El gasto en ${budget.category.name} alcanzó el límite configurado.`
+      : `Spending in ${budget.category.name} reached its configured limit.`;
+    const metadata = {
+      budgetId: budget.id,
+      categoryId: budget.categoryId,
+      periodStart: start.toISOString(),
+      spentMinorUnits: spent.toString(),
+      limitMinorUnits: BigInt(budget.limitMinor).toString(),
+    };
+    const { data: notificationData } = await getNotificationByDedupeKey(dc, {
+      dedupeKey,
     });
+    const existing = notificationData.notifications[0];
+    if (existing === undefined) {
+      await insertNotification(dc, {
+        userId,
+        type: 'BUDGET_LIMIT_REACHED' as SqlNotificationType,
+        title: isSpanish ? 'Límite de presupuesto alcanzado' : 'Budget limit reached',
+        body,
+        metadata,
+        dedupeKey,
+      });
+    } else {
+      await updateNotificationAlert(dc, {
+        id: existing.id,
+        body,
+        metadata,
+      });
+    }
   }
 }

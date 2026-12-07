@@ -1,7 +1,12 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/firebase/firebase_bootstrap.dart';
 import '../../auth/presentation/providers/auth_providers.dart';
+import '../data/functions_finance_repository.dart';
 import '../data/secure_finance_repository.dart';
 import '../domain/finance_models.dart';
 import '../domain/finance_repository.dart';
@@ -21,15 +26,35 @@ FinanceRepository financeRepository(Ref ref) {
     throw StateError('Finance data requires an authenticated user.');
   }
 
-  return SecureFinanceRepository(
+  final cache = SecureFinanceRepository(
     userId: user.id,
     store: ref.watch(financeKeyValueStoreProvider),
   );
+  if (!FirebaseBootstrap.isInitialized) {
+    return cache;
+  }
+
+  final client = http.Client();
+  ref.onDispose(client.close);
+  final api = FunctionsFinanceApi(
+    projectId: Firebase.app().options.projectId,
+    getIdToken: () async => FirebaseAuth.instance.currentUser?.getIdToken(),
+    client: client,
+  );
+  return FunctionsFinanceRepository(cache: cache, api: api);
+}
+
+@riverpod
+Future<bool> financeSyncPending(Ref ref) async {
+  final repository = ref.watch(financeRepositoryProvider);
+  if (repository is! FunctionsFinanceRepository) return false;
+  return repository.hasPendingChanges();
 }
 
 @riverpod
 Future<FinanceSnapshot> financeSnapshot(Ref ref) async {
   final result = await ref.watch(financeRepositoryProvider).load();
+  ref.invalidate(financeSyncPendingProvider);
   return result.fold(
     (failure) => throw FinanceLoadException(failure),
     (snapshot) => snapshot,
@@ -98,10 +123,21 @@ class FinanceController extends _$FinanceController {
     state = true;
     try {
       final result = await operation();
-      return result.fold((failure) => failure, (_) {
-        ref.invalidate(financeSnapshotProvider);
-        return null;
-      });
+      ref.invalidate(financeSyncPendingProvider);
+      return result.fold(
+        (failure) {
+          if (failure == FinanceFailure.syncPending ||
+              failure == FinanceFailure.syncRejected ||
+              failure == FinanceFailure.authenticationRequired) {
+            ref.invalidate(financeSnapshotProvider);
+          }
+          return failure;
+        },
+        (_) {
+          ref.invalidate(financeSnapshotProvider);
+          return null;
+        },
+      );
     } finally {
       state = false;
     }

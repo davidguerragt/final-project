@@ -11,9 +11,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('creates and lists a category from the finance navigation', (
+  testWidgets('category and budget editors fit when keyboard is open', (
     tester,
   ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 600);
+
     final store = _MemoryFinanceStore();
     final repository = SecureFinanceRepository(userId: 'user-id', store: store);
 
@@ -40,8 +46,14 @@ void main() {
 
     await tester.tap(find.text('Create category'));
     await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'Food');
     await tester.enterText(find.byType(TextFormField).at(1), 'Meals');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -51,6 +63,26 @@ void main() {
       saved.fold((failure) => <FinanceCategory>[], (data) => data.categories),
       hasLength(1),
     );
+
+    tester.view.physicalSize = const Size(800, 800);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.pie_chart_outline),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create budget'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 500);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final budgetAmountField = find.byType(TextFormField);
+    await tester.ensureVisible(budgetAmountField);
+    await tester.tap(budgetAmountField);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }
 

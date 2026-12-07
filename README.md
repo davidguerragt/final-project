@@ -60,5 +60,47 @@ test/               # Widget and unit tests
 ```
 
 Finance records are stored encrypted on-device and scoped to the signed-in
-user. The repository boundary is ready for future synchronization, which is not
-implemented yet.
+user. The app synchronizes account, category, transaction, and budget changes
+with the authenticated Cloud Functions API when online. Changes made offline
+remain in the encrypted cache and are retried the next time finance data is
+loaded or edited. Existing local IDs are migrated to UUIDs before their first
+upload so retries are idempotent. If the same record changed on multiple
+devices, the pending local version wins; unrelated remote changes are merged.
+
+## Firebase Functions backend
+
+The REST backend lives in `functions/` and verifies Firebase ID tokens before
+serving the `/v1` endpoints. Its data access uses the Firebase SQL Connect
+Admin SDK; the service and Cloud SQL instance are configured in
+`dataconnect/dataconnect.yaml`. The backend does not use a `DATABASE_URL`
+secret or a direct PostgreSQL client.
+
+The Flutter app builds its Functions URLs from `FIREBASE_PROJECT_ID` and uses
+the `us-east4` region. Deploy SQL Connect and Functions before testing remote
+sync; without a deployed backend, the app continues to use its encrypted local
+cache and reports changes that are waiting to sync.
+
+After changing `dataconnect/schema/schema.gql` or the connector operations,
+regenerate the local Admin SDK from the repository root:
+
+```powershell
+firebase dataconnect:sdk:generate --service optio-77fd5-service --location us-east4
+```
+
+Validate the Functions code locally with:
+
+```powershell
+npm --prefix functions run build
+npm --prefix functions test
+```
+
+Deploy SQL Connect before the Functions so the generated operations exist when
+the backend starts:
+
+```powershell
+firebase deploy --only dataconnect --project optio-77fd5
+firebase deploy --only functions --project optio-77fd5
+```
+
+Review the SQL Connect schema migration prompt before accepting it. Do not use
+`--force` to bypass the migration review.

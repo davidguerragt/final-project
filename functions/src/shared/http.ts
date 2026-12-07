@@ -1,4 +1,7 @@
-import { Prisma } from '../generated/prisma/client';
+import {
+  DataConnectErrorCode,
+  FirebaseDataConnectError,
+} from 'firebase-admin/data-connect';
 import Fastify, {
   type FastifyInstance,
   type FastifyReply,
@@ -40,8 +43,13 @@ export function createServiceApp(authGateway: AuthGateway): FastifyInstance {
         'The request contains invalid data.',
       );
     }
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      if (error.code === 'P2002') {
+    if (error instanceof FirebaseDataConnectError) {
+      const message = error.message.toLowerCase();
+      if (
+        message.includes('duplicate key') ||
+        message.includes('unique constraint') ||
+        message.includes('already exists')
+      ) {
         return sendFailure(
           reply,
           409,
@@ -49,10 +57,13 @@ export function createServiceApp(authGateway: AuthGateway): FastifyInstance {
           'A resource with those details already exists.',
         );
       }
-      if (error.code === 'P2025') {
+      if (error.code === DataConnectErrorCode.NOT_FOUND) {
         return sendFailure(reply, 404, 'NOT_FOUND', 'The resource was not found.');
       }
-      if (error.code === 'P2003' || error.code === 'P2014') {
+      if (
+        message.includes('foreign key') ||
+        message.includes('referenced')
+      ) {
         return sendFailure(
           reply,
           409,

@@ -1,0 +1,1 @@
+flutter run --dart-define=FIREBASE_API_KEY=AIzaSyCbmyGtYE7kmB9nPlR8Xw8IzpMlqUZumjU --dart-define=FIREBASE_PROJECT_ID=optio-77fd5 --dart-define=FIREBASE_MESSAGING_SENDER_ID=299647568567 --dart-define=FIREBASE_ANDROID_APP_ID=299647568567:android:2f2d4ac8cfa859a5d6db32

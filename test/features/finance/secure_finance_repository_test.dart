@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:final_project/features/finance/data/secure_finance_repository.dart';
+import 'package:final_project/features/finance/domain/finance_id.dart';
 import 'package:final_project/features/finance/domain/finance_models.dart';
 import 'package:final_project/features/finance/domain/finance_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -225,6 +228,66 @@ void main() {
         expect(store.values['optio_finance_v1_user-1'], '{bad json');
       },
     );
+
+    test('migrates legacy IDs while preserving their relationships', () async {
+      store.values['optio_finance_v1_user-1'] = jsonEncode({
+        'schemaVersion': 1,
+        'accounts': [
+          {
+            'id': 'legacy-account',
+            'name': 'Cash',
+            'type': 'cash',
+            'initialBalanceMinorUnits': 0,
+          },
+        ],
+        'categories': [
+          {'id': 'legacy-category', 'name': 'Food', 'description': ''},
+        ],
+        'transactions': [
+          {
+            'id': 'legacy-transaction',
+            'accountId': 'legacy-account',
+            'categoryId': 'legacy-category',
+            'type': 'expense',
+            'amountMinorUnits': 100,
+            'date': '2026-01-01T00:00:00.000',
+            'description': '',
+          },
+        ],
+        'budgets': [
+          {
+            'id': 'legacy-budget',
+            'categoryId': 'legacy-category',
+            'limitMinorUnits': 1000,
+            'period': 'monthly',
+          },
+        ],
+      });
+
+      final result = await repository.loadCacheState();
+      final state = result.fold(
+        (failure) => fail('Unexpected cache failure: $failure'),
+        (value) => value,
+      );
+
+      expect(state.baseline, isNull);
+      expect(isFinanceId(state.snapshot.accounts.single.id), isTrue);
+      expect(isFinanceId(state.snapshot.categories.single.id), isTrue);
+      expect(isFinanceId(state.snapshot.transactions.single.id), isTrue);
+      expect(isFinanceId(state.snapshot.budgets.single.id), isTrue);
+      expect(
+        state.snapshot.transactions.single.accountId,
+        state.snapshot.accounts.single.id,
+      );
+      expect(
+        state.snapshot.transactions.single.categoryId,
+        state.snapshot.categories.single.id,
+      );
+      expect(
+        state.snapshot.budgets.single.categoryId,
+        state.snapshot.categories.single.id,
+      );
+    });
   });
 
   test('budget summary counts only current-period expenses', () {

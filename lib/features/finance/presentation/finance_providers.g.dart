@@ -102,7 +102,41 @@ final class FinanceRepositoryProvider
   }
 }
 
-String _$financeRepositoryHash() => r'e97098747c652e51e6e86c630434be098cd0f4e3';
+String _$financeRepositoryHash() => r'ca810eaebcd057fa8b810ee189c1a870b4d72db1';
+
+@ProviderFor(financeSyncPending)
+const financeSyncPendingProvider = FinanceSyncPendingProvider._();
+
+final class FinanceSyncPendingProvider
+    extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
+    with $FutureModifier<bool>, $FutureProvider<bool> {
+  const FinanceSyncPendingProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'financeSyncPendingProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$financeSyncPendingHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<bool> create(Ref ref) {
+    return financeSyncPending(ref);
+  }
+}
+
+String _$financeSyncPendingHash() =>
+    r'3f999375c05da8fd7a964c3a93d3b3e093f4df53';
 
 @ProviderFor(financeSnapshot)
 const financeSnapshotProvider = FinanceSnapshotProvider._();
@@ -175,7 +209,7 @@ final class FinanceControllerProvider
   }
 }
 
-String _$financeControllerHash() => r'daae46ea652381e8c58c0df24f8b49392c4c67c3';
+String _$financeControllerHash() => r'4223c45375fc78a02cd24feafcc4c93cba61e030';
 
 abstract class _$FinanceController extends $Notifier<bool> {
   bool build();

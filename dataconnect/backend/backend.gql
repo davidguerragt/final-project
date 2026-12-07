@@ -1,0 +1,499 @@
+query GetUser($id: String!) @auth(level: NO_ACCESS) {
+  user(key: { id: $id }) {
+    id
+    email
+    createdAt
+    updatedAt
+    profile: profile_on_user {
+      userId
+      firstName
+      lastName
+      phone
+      address
+      language
+      updatedAt
+    }
+  }
+}
+
+mutation UpsertUser($id: String!, $email: String!, $now: Timestamp!)
+@auth(level: NO_ACCESS) {
+  user_upsert(data: { id: $id, email: $email, updatedAt: $now })
+}
+
+mutation UpsertProfile(
+  $userId: String!
+  $firstName: String!
+  $lastName: String!
+  $phone: String
+  $address: String
+  $language: String!
+  $now: Timestamp!
+) @auth(level: NO_ACCESS) {
+  profile_upsert(
+    data: {
+      userId: $userId
+      firstName: $firstName
+      lastName: $lastName
+      phone: $phone
+      address: $address
+      language: $language
+      updatedAt: $now
+    }
+  )
+}
+
+mutation DeleteUser($id: String!) @transaction @auth(level: NO_ACCESS) {
+  transaction_deleteMany(where: { account: { userId: { eq: $id } } })
+  budget_deleteMany(where: { userId: { eq: $id } })
+  notification_deleteMany(where: { userId: { eq: $id } })
+  profile_deleteMany(where: { userId: { eq: $id } })
+  account_deleteMany(where: { userId: { eq: $id } })
+  category_deleteMany(where: { userId: { eq: $id } })
+  user_delete(key: { id: $id })
+}
+
+query ListAccounts($userId: String!, $limit: Int!) @auth(level: NO_ACCESS) {
+  accounts(
+    where: { userId: { eq: $userId } }
+    orderBy: [{ createdAt: ASC }]
+    limit: $limit
+  ) {
+    id
+    userId
+    name
+    type
+    initialBalanceMinor
+    currencyCode
+    bankName
+    createdAt
+    updatedAt
+    transactions_on_account(limit: 1000) {
+      type
+      amountMinor
+    }
+  }
+}
+
+query GetAccount($id: UUID!) @auth(level: NO_ACCESS) {
+  account(key: { id: $id }) {
+    id
+    userId
+    name
+    type
+    initialBalanceMinor
+    currencyCode
+    bankName
+    createdAt
+    updatedAt
+    transactions_on_account(limit: 1000) {
+      type
+      amountMinor
+    }
+  }
+}
+
+mutation InsertAccount(
+  $id: UUID!
+  $userId: String!
+  $name: String!
+  $type: AccountType!
+  $initialBalanceMinor: Int64!
+  $currencyCode: String!
+  $bankName: String
+) @auth(level: NO_ACCESS) {
+  account_insert(
+    data: {
+      id: $id
+      userId: $userId
+      name: $name
+      type: $type
+      initialBalanceMinor: $initialBalanceMinor
+      currencyCode: $currencyCode
+      bankName: $bankName
+    }
+  )
+}
+
+mutation UpdateAccount(
+  $id: UUID!
+  $name: String!
+  $type: AccountType!
+  $initialBalanceMinor: Int64!
+  $currencyCode: String!
+  $bankName: String
+  $now: Timestamp!
+) @auth(level: NO_ACCESS) {
+  account_update(
+    key: { id: $id }
+    data: {
+      name: $name
+      type: $type
+      initialBalanceMinor: $initialBalanceMinor
+      currencyCode: $currencyCode
+      bankName: $bankName
+      updatedAt: $now
+    }
+  )
+}
+
+mutation DeleteAccount($id: UUID!) @auth(level: NO_ACCESS) {
+  account_delete(key: { id: $id })
+}
+
+query ListCategories($userId: String!, $limit: Int!) @auth(level: NO_ACCESS) {
+  categories(
+    where: { userId: { eq: $userId } }
+    orderBy: [{ name: ASC }]
+    limit: $limit
+  ) {
+    id
+    userId
+    name
+    description
+    type
+    createdAt
+    updatedAt
+  }
+}
+
+query GetCategory($id: UUID!) @auth(level: NO_ACCESS) {
+  category(key: { id: $id }) {
+    id
+    userId
+    name
+    description
+    type
+    createdAt
+    updatedAt
+  }
+}
+
+mutation InsertCategory(
+  $id: UUID!
+  $userId: String!
+  $name: String!
+  $description: String!
+  $type: CategoryType!
+) @auth(level: NO_ACCESS) {
+  category_insert(
+    data: {
+      id: $id
+      userId: $userId
+      name: $name
+      description: $description
+      type: $type
+    }
+  )
+}
+
+mutation UpdateCategory(
+  $id: UUID!
+  $name: String!
+  $description: String!
+  $type: CategoryType!
+  $now: Timestamp!
+) @auth(level: NO_ACCESS) {
+  category_update(
+    key: { id: $id }
+    data: {
+      name: $name
+      description: $description
+      type: $type
+      updatedAt: $now
+    }
+  )
+}
+
+mutation DeleteCategory($id: UUID!) @auth(level: NO_ACCESS) {
+  category_delete(key: { id: $id })
+}
+
+query ListTransactions($userId: String!, $limit: Int!) @auth(level: NO_ACCESS) {
+  transactions(
+    where: { account: { userId: { eq: $userId } } }
+    orderBy: [{ date: DESC }]
+    limit: $limit
+  ) {
+    id
+    accountId
+    categoryId
+    type
+    amountMinor
+    date
+    description
+    createdAt
+    updatedAt
+    account {
+      id
+      userId
+      name
+    }
+    category {
+      id
+      userId
+      name
+      type
+    }
+  }
+}
+
+query GetTransaction($id: UUID!) @auth(level: NO_ACCESS) {
+  transaction(key: { id: $id }) {
+    id
+    accountId
+    categoryId
+    type
+    amountMinor
+    date
+    description
+    createdAt
+    updatedAt
+    account {
+      id
+      userId
+      name
+    }
+    category {
+      id
+      userId
+      name
+      type
+    }
+  }
+}
+
+query ListBudgetTransactions(
+  $userId: String!
+  $categoryId: UUID!
+  $start: Timestamp!
+  $end: Timestamp!
+  $limit: Int!
+) @auth(level: NO_ACCESS) {
+  transactions(
+    where: {
+      _and: [
+        { categoryId: { eq: $categoryId } }
+        { type: { eq: EXPENSE } }
+        { date: { ge: $start } }
+        { date: { lt: $end } }
+        { account: { userId: { eq: $userId } } }
+      ]
+    }
+    limit: $limit
+  ) {
+    amountMinor
+  }
+}
+
+mutation InsertTransaction(
+  $id: UUID!
+  $accountId: UUID!
+  $categoryId: UUID!
+  $type: TransactionType!
+  $amountMinor: Int64!
+  $date: Timestamp!
+  $description: String!
+) @auth(level: NO_ACCESS) {
+  transaction_insert(
+    data: {
+      id: $id
+      accountId: $accountId
+      categoryId: $categoryId
+      type: $type
+      amountMinor: $amountMinor
+      date: $date
+      description: $description
+    }
+  )
+}
+
+mutation UpdateTransaction(
+  $id: UUID!
+  $accountId: UUID!
+  $categoryId: UUID!
+  $type: TransactionType!
+  $amountMinor: Int64!
+  $date: Timestamp!
+  $description: String!
+  $now: Timestamp!
+) @auth(level: NO_ACCESS) {
+  transaction_update(
+    key: { id: $id }
+    data: {
+      accountId: $accountId
+      categoryId: $categoryId
+      type: $type
+      amountMinor: $amountMinor
+      date: $date
+      description: $description
+      updatedAt: $now
+    }
+  )
+}
+
+mutation DeleteTransaction($id: UUID!) @auth(level: NO_ACCESS) {
+  transaction_delete(key: { id: $id })
+}
+
+query ListBudgets($userId: String!, $limit: Int!) @auth(level: NO_ACCESS) {
+  budgets(
+    where: { userId: { eq: $userId } }
+    orderBy: [{ createdAt: ASC }]
+    limit: $limit
+  ) {
+    id
+    userId
+    categoryId
+    limitMinor
+    period
+    createdAt
+    updatedAt
+    category {
+      id
+      userId
+      name
+    }
+  }
+}
+
+query GetBudget($id: UUID!) @auth(level: NO_ACCESS) {
+  budget(key: { id: $id }) {
+    id
+    userId
+    categoryId
+    limitMinor
+    period
+    createdAt
+    updatedAt
+    category {
+      id
+      userId
+      name
+    }
+  }
+}
+
+mutation InsertBudget(
+  $id: UUID!
+  $userId: String!
+  $categoryId: UUID!
+  $limitMinor: Int64!
+  $period: BudgetPeriod!
+) @auth(level: NO_ACCESS) {
+  budget_insert(
+    data: {
+      id: $id
+      userId: $userId
+      categoryId: $categoryId
+      limitMinor: $limitMinor
+      period: $period
+    }
+  )
+}
+
+mutation UpdateBudget(
+  $id: UUID!
+  $categoryId: UUID!
+  $limitMinor: Int64!
+  $period: BudgetPeriod!
+  $now: Timestamp!
+) @auth(level: NO_ACCESS) {
+  budget_update(
+    key: { id: $id }
+    data: {
+      categoryId: $categoryId
+      limitMinor: $limitMinor
+      period: $period
+      updatedAt: $now
+    }
+  )
+}
+
+mutation DeleteBudget($id: UUID!) @auth(level: NO_ACCESS) {
+  budget_delete(key: { id: $id })
+}
+
+query ListNotifications($userId: String!, $limit: Int!) @auth(level: NO_ACCESS) {
+  notifications(
+    where: { userId: { eq: $userId } }
+    orderBy: [{ createdAt: DESC }]
+    limit: $limit
+  ) {
+    id
+    userId
+    type
+    title
+    body
+    metadata
+    dedupeKey
+    readAt
+    createdAt
+  }
+}
+
+query GetNotification($id: UUID!) @auth(level: NO_ACCESS) {
+  notification(key: { id: $id }) {
+    id
+    userId
+    type
+    title
+    body
+    metadata
+    dedupeKey
+    readAt
+    createdAt
+  }
+}
+
+query GetNotificationByDedupeKey($dedupeKey: String!) @auth(level: NO_ACCESS) {
+  notifications(where: { dedupeKey: { eq: $dedupeKey } }, limit: 1) {
+    id
+    userId
+    type
+    title
+    body
+    metadata
+    dedupeKey
+    readAt
+    createdAt
+  }
+}
+
+mutation InsertNotification(
+  $userId: String!
+  $type: NotificationType!
+  $title: String!
+  $body: String!
+  $metadata: Any!
+  $dedupeKey: String!
+) @auth(level: NO_ACCESS) {
+  notification_insert(
+    data: {
+      userId: $userId
+      type: $type
+      title: $title
+      body: $body
+      metadata: $metadata
+      dedupeKey: $dedupeKey
+    }
+  )
+}
+
+mutation UpdateNotificationAlert(
+  $id: UUID!
+  $body: String!
+  $metadata: Any!
+) @auth(level: NO_ACCESS) {
+  notification_update(
+    key: { id: $id }
+    data: { body: $body, metadata: $metadata, readAt: null }
+  )
+}
+
+mutation UpdateNotificationRead(
+  $id: UUID!
+  $readAt: Timestamp!
+) @auth(level: NO_ACCESS) {
+  notification_update(key: { id: $id }, data: { readAt: $readAt })
+}

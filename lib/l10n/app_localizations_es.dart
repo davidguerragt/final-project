@@ -341,6 +341,22 @@ class AppLocalizationsEs extends AppLocalizations {
       'Los datos guardados no se pudieron leer. No se modificaron.';
 
   @override
+  String get financeBackendUnavailable =>
+      'El servicio financiero no está disponible y no hay una copia local.';
+
+  @override
+  String get financeAuthenticationRequired =>
+      'Inicia sesión otra vez para sincronizar tus datos financieros.';
+
+  @override
+  String get financeSyncPending =>
+      'Guardado en este dispositivo. Se sincronizará al recuperar la conexión.';
+
+  @override
+  String get financeSyncRejected =>
+      'Guardado en este dispositivo, pero el servidor rechazó el cambio. Revísalo e inténtalo de nuevo.';
+
+  @override
   String get amountMustBePositive => 'Ingresa un monto mayor que cero.';
 
   @override

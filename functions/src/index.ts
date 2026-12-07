@@ -1,11 +1,10 @@
-import { PrismaClient } from './generated/prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { initializeApp } from 'firebase-admin/app';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onRequest } from 'firebase-functions/v2/https';
-import { defineSecret } from 'firebase-functions/params';
+import type { DataConnect } from 'firebase-admin/data-connect';
 import type { FastifyInstance } from 'fastify';
 
+import { getSqlConnect } from './infrastructure/sql_connect';
 import { createAuthServiceApp } from './modules/auth/app';
 import { createBudgetServiceApp } from './modules/budgets/app';
 import { createFinanceServiceApp } from './modules/finance/app';
@@ -14,27 +13,21 @@ import { createUserServiceApp } from './modules/users/app';
 import { FirebaseAuthGateway } from './infrastructure/firebase_auth';
 
 initializeApp();
-setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
+setGlobalOptions({ region: 'us-east4', maxInstances: 10 });
 
-const databaseUrl = defineSecret('DATABASE_URL');
+const sqlConnect = getSqlConnect();
 const authGateway = new FirebaseAuthGateway();
 
 function bindService(
-  createApp: (prisma: PrismaClient, auth: FirebaseAuthGateway) => FastifyInstance,
+  createApp: (dc: DataConnect, auth: FirebaseAuthGateway) => FastifyInstance,
 ) {
-  let prisma: PrismaClient | undefined;
   let app: FastifyInstance | undefined;
 
   return onRequest(
-    { secrets: [databaseUrl], timeoutSeconds: 60 },
+    { timeoutSeconds: 60 },
     async (request, response) => {
       try {
-        if (prisma === undefined) {
-          prisma = new PrismaClient({
-            adapter: new PrismaPg({ connectionString: databaseUrl.value() }),
-          });
-        }
-        app ??= createApp(prisma, authGateway);
+        app ??= createApp(sqlConnect, authGateway);
         await app.ready();
         app.server.emit('request', request, response);
       } catch (error) {

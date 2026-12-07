@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:fpdart/fpdart.dart';
 
+import '../domain/finance_id.dart';
 import '../domain/finance_models.dart';
 import '../domain/finance_repository.dart';
 
@@ -38,18 +39,9 @@ class SecureFinanceRepository implements FinanceRepository {
   final FinanceKeyValueStore _store;
   Future<void> _writeTail = Future<void>.value();
 
-  @override
-  Future<FinanceResult<FinanceSnapshot>> load() async {
+  Future<FinanceResult<FinanceCacheState>> loadCacheState() async {
     try {
-      final raw = await _store.read(_key);
-      if (raw == null) return Right(FinanceSnapshot.empty);
-
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, Object?>) {
-        return const Left(FinanceFailure.invalidStoredData);
-      }
-
-      return Right(FinanceSnapshot.fromStoredJson(decoded));
+      return Right(await _readCacheState());
     } on PlatformException {
       return const Left(FinanceFailure.storageUnavailable);
     } on FormatException {
@@ -59,6 +51,38 @@ class SecureFinanceRepository implements FinanceRepository {
     } on ArgumentError {
       return const Left(FinanceFailure.invalidStoredData);
     }
+  }
+
+  Future<FinanceResult<bool>> storeSyncedState(
+    FinanceSnapshot snapshot,
+    FinanceSnapshot baseline, {
+    required FinanceSnapshot expectedSnapshot,
+    required FinanceSnapshot? expectedBaseline,
+  }) async {
+    final previousWrite = _writeTail;
+    final completed = Completer<void>();
+    _writeTail = completed.future;
+    await previousWrite;
+
+    try {
+      final current = await _readCacheState();
+      if (current.snapshot != expectedSnapshot ||
+          current.baseline != expectedBaseline) {
+        return const Right(false);
+      }
+      await _writeCacheState(FinanceCacheState(snapshot, baseline));
+      return const Right(true);
+    } on PlatformException {
+      return const Left(FinanceFailure.storageUnavailable);
+    } finally {
+      completed.complete();
+    }
+  }
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> load() async {
+    final result = await loadCacheState();
+    return result.map((state) => state.snapshot);
   }
 
   @override
@@ -263,7 +287,8 @@ class SecureFinanceRepository implements FinanceRepository {
           updated,
         ) async {
           try {
-            await _store.write(_key, jsonEncode(updated.toJson()));
+            final state = await _readCacheState();
+            await _writeCacheState(state.copyWith(snapshot: updated));
             return Right(updated);
           } on PlatformException {
             return const Left(FinanceFailure.storageUnavailable);
@@ -273,6 +298,91 @@ class SecureFinanceRepository implements FinanceRepository {
     } finally {
       completed.complete();
     }
+  }
+
+  Future<FinanceCacheState> _readCacheState() async {
+    final raw = await _store.read(_key);
+    if (raw == null) {
+      return const FinanceCacheState(FinanceSnapshot.empty, null);
+    }
+
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, Object?>) {
+      throw const FormatException('Invalid finance cache.');
+    }
+
+    if (decoded['schemaVersion'] == 1) {
+      final legacy = FinanceSnapshot.fromStoredJson(decoded);
+      final migrated = _migrateLegacyIds(legacy);
+      final state = FinanceCacheState(migrated, null);
+      await _writeCacheState(state);
+      return state;
+    }
+
+    if (decoded['schemaVersion'] != 2 ||
+        decoded['snapshot'] is! Map<String, Object?>) {
+      throw const FormatException('Unsupported finance cache version.');
+    }
+
+    final snapshot = FinanceSnapshot.fromStoredJson(
+      decoded['snapshot']! as Map<String, Object?>,
+    );
+    final baselineJson = decoded['baseline'];
+    final baseline = baselineJson == null
+        ? null
+        : baselineJson is Map<String, Object?>
+        ? FinanceSnapshot.fromStoredJson(baselineJson)
+        : throw const FormatException('Invalid finance sync baseline.');
+    return FinanceCacheState(snapshot, baseline);
+  }
+
+  Future<void> _writeCacheState(FinanceCacheState state) {
+    return _store.write(
+      _key,
+      jsonEncode({
+        'schemaVersion': 2,
+        'snapshot': state.snapshot.toJson(),
+        'baseline': state.baseline?.toJson(),
+      }),
+    );
+  }
+
+  FinanceSnapshot _migrateLegacyIds(FinanceSnapshot snapshot) {
+    String normalize(String value) =>
+        isFinanceId(value) ? value : newFinanceId();
+
+    final accountIds = {
+      for (final item in snapshot.accounts) item.id: normalize(item.id),
+    };
+    final categoryIds = {
+      for (final item in snapshot.categories) item.id: normalize(item.id),
+    };
+
+    return snapshot.copyWith(
+      accounts: snapshot.accounts
+          .map((item) => item.copyWith(id: accountIds[item.id]!))
+          .toList(),
+      categories: snapshot.categories
+          .map((item) => item.copyWith(id: categoryIds[item.id]!))
+          .toList(),
+      transactions: snapshot.transactions
+          .map(
+            (item) => item.copyWith(
+              id: normalize(item.id),
+              accountId: accountIds[item.accountId] ?? item.accountId,
+              categoryId: categoryIds[item.categoryId] ?? item.categoryId,
+            ),
+          )
+          .toList(),
+      budgets: snapshot.budgets
+          .map(
+            (item) => item.copyWith(
+              id: normalize(item.id),
+              categoryId: categoryIds[item.categoryId] ?? item.categoryId,
+            ),
+          )
+          .toList(),
+    );
   }
 
   bool _isInCurrentPeriod(
@@ -286,5 +396,22 @@ class SecureFinanceRepository implements FinanceRepository {
       FinanceBudgetPeriod.yearly => DateTime(start.year + 1),
     };
     return !transaction.date.isBefore(start) && transaction.date.isBefore(end);
+  }
+}
+
+class FinanceCacheState {
+  const FinanceCacheState(this.snapshot, this.baseline);
+
+  final FinanceSnapshot snapshot;
+  final FinanceSnapshot? baseline;
+
+  FinanceCacheState copyWith({
+    FinanceSnapshot? snapshot,
+    FinanceSnapshot? baseline,
+  }) {
+    return FinanceCacheState(
+      snapshot ?? this.snapshot,
+      baseline ?? this.baseline,
+    );
   }
 }
