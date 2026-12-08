@@ -735,6 +735,54 @@ void main() {
   );
 
   test(
+    'stops startup migration when the local cache changes during cleanup',
+    () async {
+      const account = FinanceAccount(
+        id: 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2',
+        name: 'Cash',
+        type: FinanceAccountType.cash,
+        initialBalanceMinorUnits: 0,
+      );
+      final snapshot = FinanceSnapshot(accounts: const [account]);
+      final store = _ChangingFinanceStore(
+        jsonEncode({
+          'schemaVersion': 2,
+          'snapshot': snapshot.toJson(),
+          'baseline': snapshot.toJson(),
+        }),
+        jsonEncode({
+          'schemaVersion': 2,
+          'snapshot': FinanceSnapshot.empty.toJson(),
+          'baseline': null,
+        }),
+      );
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        return http.Response('', 500);
+      });
+      final repository = FunctionsFinanceRepository(
+        cache: SecureFinanceRepository(userId: 'changing-cache', store: store),
+        api: FunctionsFinanceApi(
+          projectId: 'optio-77fd5',
+          getIdToken: () async => 'firebase-id-token',
+          client: client,
+        ),
+      );
+
+      final result = await repository.load();
+
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        FinanceFailure.syncPending,
+      );
+      expect(store.readCount, 9);
+      expect(requests, isEmpty);
+      client.close();
+    },
+  );
+
+  test(
     'does not read local finance data when the backend is offline',
     () async {
       final store = _MemoryFinanceStore();
@@ -902,5 +950,25 @@ class _MemoryFinanceStore implements FinanceKeyValueStore {
   @override
   Future<void> write(String key, String value) async {
     values[key] = value;
+  }
+}
+
+class _ChangingFinanceStore implements FinanceKeyValueStore {
+  _ChangingFinanceStore(this.stableValue, this.conflictingValue);
+
+  final String stableValue;
+  final String conflictingValue;
+  int readCount = 0;
+
+  @override
+  Future<String?> read(String key) async {
+    final value = readCount % 3 == 2 ? conflictingValue : stableValue;
+    readCount++;
+    return value;
+  }
+
+  @override
+  Future<void> write(String key, String value) {
+    throw StateError('The test cache should not be written.');
   }
 }

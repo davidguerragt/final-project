@@ -10,6 +10,8 @@ import '../domain/finance_models.dart';
 import '../domain/finance_repository.dart';
 import 'secure_finance_repository.dart';
 
+const _maxCacheSyncAttempts = 3;
+
 class FunctionsFinanceRepository implements FinanceRepository {
   FunctionsFinanceRepository({
     required SecureFinanceRepository cache,
@@ -202,7 +204,7 @@ class FunctionsFinanceRepository implements FinanceRepository {
   }
 
   Future<void> _migrateLocalData() async {
-    while (true) {
+    for (var attempt = 0; attempt < _maxCacheSyncAttempts; attempt++) {
       final state = await _readCacheState();
       if (_hasPendingChanges(state)) {
         await _synchronize(state);
@@ -211,7 +213,8 @@ class FunctionsFinanceRepository implements FinanceRepository {
       final current = await _readCacheState();
       if (_hasPendingChanges(current)) continue;
       if (_isEmpty(current.snapshot) &&
-          current.baseline == FinanceSnapshot.empty) {
+          (current.baseline == null ||
+              current.baseline == FinanceSnapshot.empty)) {
         return;
       }
 
@@ -227,6 +230,7 @@ class FunctionsFinanceRepository implements FinanceRepository {
       );
       if (cleared) return;
     }
+    throw const _FunctionsFailure(FinanceFailure.syncPending);
   }
 
   Future<FinanceCacheState> _readCacheState() async {
@@ -255,48 +259,46 @@ class FunctionsFinanceRepository implements FinanceRepository {
   }
 
   Future<FinanceSnapshot> _synchronize(FinanceCacheState state) async {
-    final remote = await _api.load();
-    final accountReconciliation = _reconcileAccountIds(state, remote);
-    final reconciled = _reconcileCategoryIds(
-      accountReconciliation.state,
-      remote,
-    );
-    final desired = reconciled.baseline == null
-        ? _mergeInitial(reconciled.snapshot, remote)
-        : _mergeChanges(reconciled.baseline!, reconciled.snapshot, remote);
-    await _pushChanges(
-      desired,
-      remote,
-      unresolvedAccountIds: accountReconciliation.unresolvedIds,
-    );
-    final latestResult = await _cache.loadCacheState();
-    final latest = latestResult.fold<FinanceCacheState?>(
-      (_) => null,
-      (value) => value,
-    );
-    if (latest == null) {
-      throw const _FunctionsFailure(FinanceFailure.storageUnavailable);
-    }
-    if (latest.snapshot != state.snapshot ||
-        latest.baseline != state.baseline) {
-      return _synchronize(latest);
-    }
-    final result = await _cache.storeSyncedState(
-      desired,
-      desired,
-      expectedSnapshot: state.snapshot,
-      expectedBaseline: state.baseline,
-    );
-    return result.fold((failure) => throw _FunctionsFailure(failure), (
-      stored,
-    ) async {
-      if (stored) return desired;
-      final latest = await _cache.loadCacheState();
-      return latest.fold(
-        (failure) => throw _FunctionsFailure(failure),
-        (nextState) => _synchronize(nextState),
+    var expected = state;
+    for (var attempt = 0; attempt < _maxCacheSyncAttempts; attempt++) {
+      final remote = await _api.load();
+      final accountReconciliation = _reconcileAccountIds(expected, remote);
+      final reconciled = _reconcileCategoryIds(
+        accountReconciliation.state,
+        remote,
       );
-    });
+      final desired = reconciled.baseline == null
+          ? _mergeInitial(reconciled.snapshot, remote)
+          : _mergeChanges(reconciled.baseline!, reconciled.snapshot, remote);
+      await _pushChanges(
+        desired,
+        remote,
+        unresolvedAccountIds: accountReconciliation.unresolvedIds,
+      );
+      final latestResult = await _cache.loadCacheState();
+      final current = latestResult.fold(
+        (failure) => throw _FunctionsFailure(failure),
+        (latest) => latest,
+      );
+      if (current.snapshot != expected.snapshot ||
+          current.baseline != expected.baseline) {
+        expected = current;
+        continue;
+      }
+      final result = await _cache.storeSyncedState(
+        desired,
+        desired,
+        expectedSnapshot: expected.snapshot,
+        expectedBaseline: expected.baseline,
+      );
+      final stored = result.fold(
+        (failure) => throw _FunctionsFailure(failure),
+        (stored) => stored,
+      );
+      if (stored) return desired;
+      expected = await _readCacheState();
+    }
+    throw const _FunctionsFailure(FinanceFailure.syncPending);
   }
 
   Future<void> _pushChanges(
