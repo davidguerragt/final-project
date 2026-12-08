@@ -124,8 +124,51 @@ firebase deploy --only functions --project optio-77fd5
 Review the SQL Connect schema migration prompt before accepting it. Do not use
 `--force` to bypass the migration review.
 
-# MCP
+## MCP y agente de IA en Firebase
 
-Ejecutar el siguiente comando para desplegar el servidor MCP a Firebase
+El agente se expone como funciones callable autenticadas por Firebase:
 
+- `agentChat`: consulta datos mediante las herramientas MCP de solo lectura y
+  devuelve propuestas de cambios sin ejecutarlas.
+- `agentApproveAction`: ejecuta una propuesta después de que el usuario la
+  apruebe explícitamente.
+- `agentRejectAction`: descarta una propuesta pendiente.
+
+El modelo usa Gemini 3.5 Flash mediante Vertex AI y la identidad de servicio de
+Cloud Functions. Habilita la API de Vertex AI y asigna el rol
+`roles/aiplatform.user` a la cuenta de servicio de ejecución antes de invocar el
+agente. Cloud Functions y Vertex AI pueden generar cargos según el uso.
+
+El agente conserva un resumen acotado por usuario en SQL Connect. No almacena
+mensajes completos ni usa datos para entrenar modelos. Las acciones pendientes
+caducan en cinco minutos; la eliminación de cuenta requiere además escribir
+`DELETE ACCOUNT` y cumplir la reautenticación reciente que exige el backend.
+Los eventos de auditoría omiten el texto de conversación y los argumentos de
+las herramientas, y se registran en Cloud Logging.
+
+Consulta la guía de [uso del agente y sus funciones callable](./docs/USO-AGENTE-MCP.md)
+para integrar el agente en Flutter o conectar otro cliente MCP.
+
+Genera el SDK después de modificar el esquema:
+
+```powershell
+firebase dataconnect:sdk:generate --service optio-77fd5-service --location us-east4 --project optio-77fd5
+```
+
+Valida y despliega desde la raíz del repositorio:
+
+```powershell
+npm --prefix functions run build
+npm --prefix functions test
 firebase deploy --only dataconnect --project optio-77fd5
+firebase deploy --only functions:mcpService,functions:agentChat,functions:agentApproveAction,functions:agentRejectAction --project optio-77fd5
+```
+
+Revisa y acepta solamente la migración aditiva de SQL Connect. No uses
+`--force` para omitir la revisión.
+
+# Agent Functions deploying
+
+firebase deploy --only functions:mcpService,functions:agentChat,functions:agentApproveAction,functions:agentRejectAction --project optio-77fd5
+
+firebase deploy --only functions:mcpService,functions:agentChat,functions:agentApproveAction,functions:agentRejectAction --project optio-77fd5

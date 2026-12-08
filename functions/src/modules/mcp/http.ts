@@ -20,7 +20,9 @@ export function createMcpFunction(
   const validateHost = hostHeaderValidation(allowedHostnames());
   const validateOrigin = originValidation(allowedOriginHostnames());
 
-  return onRequest({ timeoutSeconds: 60 }, async (request, response) => {
+  return onRequest(
+    { timeoutSeconds: 60, invoker: 'public' },
+    async (request, response) => {
     if (!validateHost(request, response) || !validateOrigin(request, response)) {
       return;
     }
@@ -87,7 +89,8 @@ export function createMcpFunction(
             code: 'MCP_REQUEST_FAILED',
             message: 'The MCP request could not be completed.',
           },
-        });
+          },
+        );
       }
     } finally {
       await handler.close().catch((error: unknown) => {

@@ -11,6 +11,10 @@ export enum AccountType {
   CASH = "CASH",
   BANK = "BANK",
 }
+export enum AgentActionStatus {
+  PENDING = "PENDING",
+  EXECUTING = "EXECUTING",
+}
 export enum BudgetPeriod {
   WEEKLY = "WEEKLY",
   MONTHLY = "MONTHLY",
@@ -34,6 +38,11 @@ export interface Account_Key {
   __typename?: 'Account_Key';
 }
 
+export interface AgentConversation_Key {
+  userId: string;
+  __typename?: 'AgentConversation_Key';
+}
+
 export interface BackendHealthCheckData {
   users: ({
     id: string;
@@ -48,6 +57,16 @@ export interface Budget_Key {
 export interface Category_Key {
   id: UUIDString;
   __typename?: 'Category_Key';
+}
+
+export interface ClaimAgentActionData {
+  agentConversation_updateMany: number;
+}
+
+export interface ClaimAgentActionVariables {
+  userId: string;
+  actionId: string;
+  now: TimestampString;
 }
 
 export interface DeleteAccountData {
@@ -83,6 +102,7 @@ export interface DeleteTransactionVariables {
 }
 
 export interface DeleteUserData {
+  agentConversation_delete?: AgentConversation_Key | null;
   transaction_deleteMany: number;
   budget_deleteMany: number;
   notification_deleteMany: number;
@@ -116,6 +136,22 @@ export interface GetAccountData {
 
 export interface GetAccountVariables {
   id: UUIDString;
+}
+
+export interface GetAgentConversationData {
+  agentConversation?: {
+    userId: string;
+    summary: string;
+    pendingActionId?: string | null;
+    pendingAction?: string | null;
+    pendingActionStatus?: AgentActionStatus | null;
+    pendingActionExpiresAt?: TimestampString | null;
+    updatedAt: TimestampString;
+  } & AgentConversation_Key;
+}
+
+export interface GetAgentConversationVariables {
+  userId: string;
 }
 
 export interface GetBudgetData {
@@ -519,6 +555,20 @@ export interface UpdateTransactionVariables {
   now: TimestampString;
 }
 
+export interface UpsertAgentConversationData {
+  agentConversation_upsert: AgentConversation_Key;
+}
+
+export interface UpsertAgentConversationVariables {
+  userId: string;
+  summary: string;
+  pendingActionId?: string | null;
+  pendingAction?: string | null;
+  pendingActionStatus?: AgentActionStatus | null;
+  pendingActionExpiresAt?: TimestampString | null;
+  now: TimestampString;
+}
+
 export interface UpsertProfileData {
   profile_upsert: Profile_Key;
 }
@@ -567,6 +617,21 @@ export function upsertProfile(vars: UpsertProfileVariables, options?: OperationO
 export function deleteUser(dc: DataConnect, vars: DeleteUserVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DeleteUserData>>;
 /** Generated Node Admin SDK operation action function for the 'DeleteUser' Mutation. Allow users to pass in custom DataConnect instances. */
 export function deleteUser(vars: DeleteUserVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DeleteUserData>>;
+
+/** Generated Node Admin SDK operation action function for the 'GetAgentConversation' Query. Allow users to execute without passing in DataConnect. */
+export function getAgentConversation(dc: DataConnect, vars: GetAgentConversationVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetAgentConversationData>>;
+/** Generated Node Admin SDK operation action function for the 'GetAgentConversation' Query. Allow users to pass in custom DataConnect instances. */
+export function getAgentConversation(vars: GetAgentConversationVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetAgentConversationData>>;
+
+/** Generated Node Admin SDK operation action function for the 'UpsertAgentConversation' Mutation. Allow users to execute without passing in DataConnect. */
+export function upsertAgentConversation(dc: DataConnect, vars: UpsertAgentConversationVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpsertAgentConversationData>>;
+/** Generated Node Admin SDK operation action function for the 'UpsertAgentConversation' Mutation. Allow users to pass in custom DataConnect instances. */
+export function upsertAgentConversation(vars: UpsertAgentConversationVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpsertAgentConversationData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ClaimAgentAction' Mutation. Allow users to execute without passing in DataConnect. */
+export function claimAgentAction(dc: DataConnect, vars: ClaimAgentActionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ClaimAgentActionData>>;
+/** Generated Node Admin SDK operation action function for the 'ClaimAgentAction' Mutation. Allow users to pass in custom DataConnect instances. */
+export function claimAgentAction(vars: ClaimAgentActionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ClaimAgentActionData>>;
 
 /** Generated Node Admin SDK operation action function for the 'ListAccounts' Query. Allow users to execute without passing in DataConnect. */
 export function listAccounts(dc: DataConnect, vars: ListAccountsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListAccountsData>>;

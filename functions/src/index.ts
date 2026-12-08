@@ -10,6 +10,7 @@ import { createBudgetServiceApp } from './modules/budgets/app';
 import { createFinanceServiceApp } from './modules/finance/app';
 import { createNotificationServiceApp } from './modules/notifications/app';
 import { createUserServiceApp } from './modules/users/app';
+import { createAgentFunctions } from './modules/agent/agent';
 import { createMcpFunction } from './modules/mcp/http';
 import type { BackendServiceApps } from './modules/mcp/server';
 import { forwardToFastify } from './shared/fastify_adapter';
@@ -33,6 +34,13 @@ export const financeService = financeServiceBinding.handler;
 export const budgetService = budgetServiceBinding.handler;
 export const notificationService = notificationServiceBinding.handler;
 export const mcpService = createMcpFunction(authGateway, getMcpServiceApps);
+const agentFunctions = createAgentFunctions({
+  authGateway,
+  dataConnect: sqlConnect,
+});
+export const agentChat = agentFunctions.chat;
+export const agentApproveAction = agentFunctions.approveAction;
+export const agentRejectAction = agentFunctions.rejectAction;
 
 function getMcpServiceApps(): BackendServiceApps {
   if (mcpServiceApps !== undefined) return mcpServiceApps;

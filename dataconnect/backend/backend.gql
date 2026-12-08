@@ -44,6 +44,7 @@ mutation UpsertProfile(
 }
 
 mutation DeleteUser($id: String!) @transaction @auth(level: NO_ACCESS) {
+  agentConversation_delete(key: { userId: $id })
   transaction_deleteMany(where: { account: { userId: { eq: $id } } })
   budget_deleteMany(where: { userId: { eq: $id } })
   notification_deleteMany(where: { userId: { eq: $id } })
@@ -51,6 +52,57 @@ mutation DeleteUser($id: String!) @transaction @auth(level: NO_ACCESS) {
   account_deleteMany(where: { userId: { eq: $id } })
   category_deleteMany(where: { userId: { eq: $id } })
   user_delete(key: { id: $id })
+}
+
+query GetAgentConversation($userId: String!) @auth(level: NO_ACCESS) {
+  agentConversation(key: { userId: $userId }) {
+    userId
+    summary
+    pendingActionId
+    pendingAction
+    pendingActionStatus
+    pendingActionExpiresAt
+    updatedAt
+  }
+}
+
+mutation UpsertAgentConversation(
+  $userId: String!
+  $summary: String!
+  $pendingActionId: String
+  $pendingAction: String
+  $pendingActionStatus: AgentActionStatus
+  $pendingActionExpiresAt: Timestamp
+  $now: Timestamp!
+) @auth(level: NO_ACCESS) {
+  agentConversation_upsert(
+    data: {
+      userId: $userId
+      summary: $summary
+      pendingActionId: $pendingActionId
+      pendingAction: $pendingAction
+      pendingActionStatus: $pendingActionStatus
+      pendingActionExpiresAt: $pendingActionExpiresAt
+      updatedAt: $now
+    }
+  )
+}
+
+mutation ClaimAgentAction(
+  $userId: String!
+  $actionId: String!
+  $now: Timestamp!
+) @auth(level: NO_ACCESS) {
+  agentConversation_updateMany(
+    where: {
+      _and: [
+        { userId: { eq: $userId } }
+        { pendingActionId: { eq: $actionId } }
+        { pendingActionStatus: { eq: PENDING } }
+      ]
+    }
+    data: { pendingActionStatus: EXECUTING, updatedAt: $now }
+  )
 }
 
 query ListAccounts($userId: String!, $limit: Int!) @auth(level: NO_ACCESS) {

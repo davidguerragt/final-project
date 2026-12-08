@@ -24,6 +24,11 @@ enum NotificationType {
   BUDGET_LIMIT_REACHED
 }
 
+enum AgentActionStatus {
+  PENDING
+  EXECUTING
+}
+
 type User @table {
   id: String! @col(dataType: "text")
   email: String! @unique
@@ -108,4 +113,15 @@ type Notification @table @index(fields: ["userId", "readAt", "createdAt"]) {
   dedupeKey: String! @unique
   readAt: Timestamp
   createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type AgentConversation @table(key: ["userId"]) {
+  userId: String!
+  user: User! @ref(fields: "userId")
+  summary: String! @default(value: "")
+  pendingActionId: String
+  pendingAction: String
+  pendingActionStatus: AgentActionStatus
+  pendingActionExpiresAt: Timestamp
+  updatedAt: Timestamp! @default(expr: "request.time")
 }

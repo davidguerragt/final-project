@@ -11,16 +11,19 @@
     "emulate": "npm run build && firebase emulators:start --only functions"
   },
   "dependencies": {
+    "@genkit-ai/google-genai": "^1.44.0",
+    "@genkit-ai/mcp": "^1.44.0",
+    "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.4.0",
     "@optio/sql-connect-admin": "file:src/generated/sql-connect-admin",
     "fastify": "^5.6.1",
     "firebase-admin": "14.5.1",
     "firebase-functions": "7.4.0",
+    "genkit": "^1.44.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.4.0",
     "@types/express": "^5.0.3",
     "@types/node": "^22.15.30",
     "tsx": "^4.19.2",
