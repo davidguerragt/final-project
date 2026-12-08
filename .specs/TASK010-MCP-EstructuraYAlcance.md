@@ -17,6 +17,10 @@ El proyecto tiene algunas limitaciones que deben ser consideradas:
 2. La interoperabilidad entre diferentes sistemas y aplicaciones dependerá de la adopción del MCP por parte de los desarrolladores y la comunidad en general.
 3. La implementación del MCP se realizará en un entorno controlado, lo que puede limitar la capacidad de probar el sistema en escenarios del mundo real.
 
+## Ubicaciones
+
+- Publicar el MCP en los servicios de Firebase utilizados por el proyecto.
+
 ## Referencias
 1. [Protocolo de Modelos de Contexto (MCP) - Documentación Oficial](https://www.example.com/mcp-documentation)
 

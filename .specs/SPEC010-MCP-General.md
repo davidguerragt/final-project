@@ -1,4 +1,4 @@
-# Generalidades del Protocolo de Modelos de Contexto (MCP) 
+# Generalidades del Protocolo de Modelos de Contexto (MCP)
 
 ## Introducción
 El Protocolo de Modelos de Contexto (MCP) es un estándar diseñado para facilitar la interoperabilidad entre diferentes sistemas y aplicaciones mediante el intercambio de modelos de contexto. Este protocolo define un conjunto de reglas y formatos que permiten a los desarrolladores crear, compartir y utilizar modelos de contexto de manera eficiente.
@@ -21,6 +21,9 @@ El alcance de este proyecto incluye la implementación de un sistema que permita
 El proyecto tiene algunas limitaciones que deben ser consideradas:
 1. La implementación del MCP se centrará en un conjunto específico de modelos de contexto, lo que puede limitar la aplicabilidad del sistema a ciertos dominios.
 2. La interoperabilidad entre diferentes sistemas y aplicaciones dependerá de la adopción del MCP por parte de los desarrolladores y la comunidad en general.
+
+## Ubicaciones
+- El servidor MCP está ubicado dentro de los sistemas de Firebase utilizados por el proyecto.
 
 ## Referencias
 1. [Protocolo de Modelos de Contexto (MCP) - Documentación Oficial](https://www.example.com/mcp-documentation)

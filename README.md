@@ -74,6 +74,27 @@ Admin SDK; the service and Cloud SQL instance are configured in
 `dataconnect/dataconnect.yaml`. The backend does not use a `DATABASE_URL`
 secret or a direct PostgreSQL client.
 
+The same backend is available as an authenticated MCP Streamable HTTP server:
+
+```text
+https://us-east4-optio-77fd5.cloudfunctions.net/mcpService
+```
+
+It exposes tools for authenticated identity and profile management; account,
+category, transaction, and budget operations; notifications; and service
+health. Each tool delegates to the existing backend route, preserving Firebase
+authentication, per-user ownership checks, validation, and error handling.
+Clients must send `Authorization: Bearer <Firebase ID token>` with each MCP
+request. Do not store a long-lived token in source control. Deleting a user
+still requires recent authentication and the exact `DELETE ACCOUNT`
+confirmation.
+
+The MCP endpoint accepts the Cloud Functions hostname for the active project
+and region. Set `MCP_ALLOWED_HOSTNAMES` to a comma-separated hostname allowlist
+when using a custom domain. Browser-originated requests are denied by default;
+set `MCP_ALLOWED_ORIGINS` to a comma-separated hostname allowlist if a browser
+MCP client is required. Requests without an `Origin` header are supported.
+
 The Flutter app builds its Functions URLs from `FIREBASE_PROJECT_ID` and uses
 the `us-east4` region. Deploy SQL Connect and Functions before testing remote
 access; without a deployed backend, finance records cannot be read or changed.
