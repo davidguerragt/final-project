@@ -85,6 +85,7 @@ class _ProfileContent extends ConsumerWidget {
         DropdownButtonFormField<String>(
           key: ValueKey(selectedLanguage),
           initialValue: selectedLanguage,
+          isExpanded: true,
           decoration: InputDecoration(labelText: localizations.language),
           items: [
             DropdownMenuItem(value: 'es', child: Text(localizations.spanish)),
@@ -239,6 +240,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     final localizations = context.l10n;
 
     return AlertDialog(
+      scrollable: true,
       title: Text(localizations.editProfile),
       content: SingleChildScrollView(
         child: Form(
@@ -370,6 +372,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     final localizations = context.l10n;
 
     return AlertDialog(
+      scrollable: true,
       title: Text(localizations.changePassword),
       content: SingleChildScrollView(
         child: Form(

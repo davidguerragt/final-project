@@ -33,6 +33,14 @@ export function createServiceApp(authGateway: AuthGateway): FastifyInstance {
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ApiError) {
+      request.log.warn(
+        {
+          statusCode: error.statusCode,
+          errorCode: error.code,
+          details: error.details,
+        },
+        'API request rejected.',
+      );
       return sendFailure(reply, error.statusCode, error.code, error.message);
     }
     if (error instanceof ZodError) {
@@ -92,6 +100,9 @@ export function parse<T>(schema: ZodType<T>, value: unknown): T {
       400,
       'INVALID_REQUEST',
       'The request contains invalid data.',
+      {
+        issues: result.error.issues.map(({ code, path }) => ({ code, path })),
+      },
     );
   }
   return result.data;

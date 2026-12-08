@@ -10,6 +10,7 @@ import { createBudgetServiceApp } from './modules/budgets/app';
 import { createFinanceServiceApp } from './modules/finance/app';
 import { createNotificationServiceApp } from './modules/notifications/app';
 import { createUserServiceApp } from './modules/users/app';
+import { forwardToFastify } from './shared/fastify_adapter';
 import { FirebaseAuthGateway } from './infrastructure/firebase_auth';
 
 initializeApp();
@@ -29,7 +30,20 @@ function bindService(
       try {
         app ??= createApp(sqlConnect, authGateway);
         await app.ready();
-        app.server.emit('request', request, response);
+        const headers: Record<string, string | string[]> = {};
+        for (const [name, value] of Object.entries(request.headers)) {
+          if (value !== undefined) headers[name] = value;
+        }
+        await forwardToFastify(
+          app,
+          {
+            method: request.method,
+            url: request.originalUrl,
+            headers,
+            rawBody: request.rawBody,
+          },
+          response,
+        );
       } catch (error) {
         console.error('Failed to initialize the backend service.', error);
         if (!response.headersSent) {

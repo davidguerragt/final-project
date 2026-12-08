@@ -191,4 +191,69 @@ describe('finance REST routes', () => {
     expect(sql.updateAccount).toHaveBeenCalledOnce();
     expect(sql.insertAccount).not.toHaveBeenCalled();
   });
+
+  it('accepts transactions for categories with a legacy restricted type', async () => {
+    const accountId = 'aa5c06d5-df6d-4881-a67b-824efb170b67';
+    const categoryId = '5ba4a830-9b3b-42f3-987d-6a5fffd188be';
+    const transactionId = 'a0f4e3e1-9c2a-4daf-a3b6-ae0c47e13f85';
+    const transaction = {
+      id: transactionId,
+      accountId,
+      categoryId,
+      type: 'INCOME',
+      amountMinor: '2500',
+      date: '2025-01-01T12:00:00.000Z',
+      description: 'Refund',
+      createdAt: '2025-01-01T12:00:00.000Z',
+      updatedAt: '2025-01-01T12:00:00.000Z',
+      account: { id: accountId, userId: 'user-123', name: 'Cash' },
+      category: {
+        id: categoryId,
+        userId: 'user-123',
+        name: 'Food',
+        type: 'EXPENSE',
+      },
+    };
+    sql.getAccount.mockResolvedValue({
+      data: { account: { id: accountId, userId: 'user-123' } },
+    });
+    sql.getCategory.mockResolvedValue({
+      data: {
+        category: {
+          id: categoryId,
+          userId: 'user-123',
+          type: 'EXPENSE',
+        },
+      },
+    });
+    sql.insertTransaction.mockResolvedValue({
+      data: { transaction_insert: { id: transactionId } },
+    });
+    sql.getTransaction
+      .mockResolvedValueOnce({ data: { transaction: null } })
+      .mockResolvedValueOnce({ data: { transaction } });
+    sql.listBudgets.mockResolvedValue({ data: { budgets: [] } });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/transactions',
+      headers: { authorization: 'Bearer valid-token' },
+      payload: {
+        id: transactionId,
+        accountId,
+        categoryId,
+        type: 'INCOME',
+        amountMinor: 2500,
+        date: '2025-01-01T12:00:00.000Z',
+        description: 'Refund',
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      success: true,
+      data: { id: transactionId, type: 'INCOME', amountMinor: '2500' },
+    });
+    expect(sql.insertTransaction).toHaveBeenCalledOnce();
+  });
 });

@@ -85,6 +85,7 @@ class _AccountEditorState extends State<_AccountEditor> {
   Widget build(BuildContext context) {
     final localizations = context.l10n;
     return AlertDialog(
+      scrollable: true,
       title: Text(
         widget.account == null
             ? localizations.addAccount
@@ -107,6 +108,7 @@ class _AccountEditorState extends State<_AccountEditor> {
               const SizedBox(height: 12),
               DropdownButtonFormField<FinanceAccountType>(
                 initialValue: _type,
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: localizations.accountType,
                 ),
@@ -130,6 +132,7 @@ class _AccountEditorState extends State<_AccountEditor> {
                   initialValue: _availableBanks.contains(_bankName)
                       ? _bankName
                       : null,
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: localizations.bankName,
                   ),
@@ -355,6 +358,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
     final localizations = context.l10n;
     final locale = Localizations.localeOf(context).toString();
     return AlertDialog(
+      scrollable: true,
       title: Text(
         widget.transaction == null
             ? localizations.addTransaction
@@ -368,6 +372,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
             children: [
               DropdownButtonFormField<FinanceTransactionType>(
                 initialValue: _type,
+                isExpanded: true,
                 decoration: InputDecoration(
                   labelText: localizations.transactionType,
                 ),
@@ -388,6 +393,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _accountId,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: localizations.account),
                 hint: Text(localizations.chooseAccount),
                 items: widget.accounts
@@ -405,6 +411,7 @@ class _TransactionEditorState extends State<_TransactionEditor> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _categoryId,
+                isExpanded: true,
                 decoration: InputDecoration(labelText: localizations.category),
                 hint: Text(localizations.chooseCategory),
                 items: widget.categories
@@ -544,6 +551,7 @@ class _BudgetEditorState extends State<_BudgetEditor> {
           children: [
             DropdownButtonFormField<String>(
               initialValue: _categoryId,
+              isExpanded: true,
               decoration: InputDecoration(labelText: localizations.category),
               hint: Text(localizations.chooseCategory),
               items: widget.categories
@@ -574,6 +582,7 @@ class _BudgetEditorState extends State<_BudgetEditor> {
             const SizedBox(height: 12),
             DropdownButtonFormField<FinanceBudgetPeriod>(
               initialValue: _period,
+              isExpanded: true,
               decoration: InputDecoration(labelText: localizations.period),
               items: FinanceBudgetPeriod.values
                   .map(

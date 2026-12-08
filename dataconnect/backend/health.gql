@@ -1,4 +1,4 @@
-query BackendHealthCheck {
+query BackendHealthCheck @auth(level: NO_ACCESS) {
   users(limit: 1) {
     id
   }

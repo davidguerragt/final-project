@@ -11,7 +11,52 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('category and budget editors fit when keyboard is open', (
+  testWidgets('auth forms fit when every field receives keyboard focus', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 600);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            const _SignedOutAuthRepository(),
+          ),
+        ],
+        child: const FinalProjectApp(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pumpAndSettle();
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
+    await _focusEveryTextField(tester);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
+    await _focusEveryTextField(tester);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Back to sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Forgot your password?'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
+    await _focusEveryTextField(tester);
+  });
+
+  testWidgets('all finance and profile editors fit when keyboard is open', (
     tester,
   ) async {
     addTearDown(tester.view.resetPhysicalSize);
@@ -83,7 +128,84 @@ void main() {
     await tester.tap(budgetAmountField);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = const Size(400, 600);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.account_balance_wallet_outlined),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
+    await _focusEveryTextField(tester);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Cash account');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.receipt_long_outlined),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create transaction'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
+    await _focusEveryTextField(tester);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit profile'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'updated@example.com',
+    );
+    await tester.pumpAndSettle();
+    await _focusEveryTextField(tester);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Change password'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+    await tester.pumpAndSettle();
+    await _focusEveryTextField(tester);
   });
+}
+
+Future<void> _focusEveryTextField(WidgetTester tester) async {
+  final fields = find.byType(TextFormField);
+  final fieldCount = fields.evaluate().length;
+
+  for (var index = 0; index < fieldCount; index++) {
+    final field = fields.at(index);
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }
 }
 
 class _MemoryFinanceStore implements FinanceKeyValueStore {
@@ -104,7 +226,7 @@ class _FakeAuthRepository implements AuthRepository {
   static const _user = AuthUser(id: 'user-id', email: 'person@example.com');
 
   @override
-  AuthUser get currentUser => _user;
+  AuthUser? get currentUser => _user;
 
   @override
   Stream<AuthUser?> get authStateChanges => Stream.value(_user);
@@ -141,4 +263,14 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<Either<AuthFailure, Unit>> signOut() async => const Right(unit);
+}
+
+class _SignedOutAuthRepository extends _FakeAuthRepository {
+  const _SignedOutAuthRepository();
+
+  @override
+  AuthUser? get currentUser => null;
+
+  @override
+  Stream<AuthUser?> get authStateChanges => Stream.value(null);
 }
