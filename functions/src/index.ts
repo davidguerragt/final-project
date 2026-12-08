@@ -38,9 +38,9 @@ const agentFunctions = createAgentFunctions({
   authGateway,
   dataConnect: sqlConnect,
 });
-export const agentChat = agentFunctions.chat;
-export const agentApproveAction = agentFunctions.approveAction;
-export const agentRejectAction = agentFunctions.rejectAction;
+export const agentChatHttp = agentFunctions.chat;
+export const agentApproveActionHttp = agentFunctions.approveAction;
+export const agentRejectActionHttp = agentFunctions.rejectAction;
 
 function getMcpServiceApps(): BackendServiceApps {
   if (mcpServiceApps !== undefined) return mcpServiceApps;

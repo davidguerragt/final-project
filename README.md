@@ -126,13 +126,13 @@ Review the SQL Connect schema migration prompt before accepting it. Do not use
 
 ## MCP y agente de IA en Firebase
 
-El agente se expone como funciones callable autenticadas por Firebase:
+El agente se expone como funciones HTTP autenticadas por Firebase:
 
-- `agentChat`: consulta datos mediante las herramientas MCP de solo lectura y
+- `agentChatHttp`: consulta datos mediante las herramientas MCP de solo lectura y
   devuelve propuestas de cambios sin ejecutarlas.
-- `agentApproveAction`: ejecuta una propuesta después de que el usuario la
+- `agentApproveActionHttp`: ejecuta una propuesta después de que el usuario la
   apruebe explícitamente.
-- `agentRejectAction`: descarta una propuesta pendiente.
+- `agentRejectActionHttp`: descarta una propuesta pendiente.
 
 El modelo usa Gemini 3.5 Flash mediante Vertex AI y la identidad de servicio de
 Cloud Functions. Habilita la API de Vertex AI y asigna el rol
@@ -146,7 +146,7 @@ caducan en cinco minutos; la eliminación de cuenta requiere además escribir
 Los eventos de auditoría omiten el texto de conversación y los argumentos de
 las herramientas, y se registran en Cloud Logging.
 
-Consulta la guía de [uso del agente y sus funciones callable](./docs/USO-AGENTE-MCP.md)
+Consulta la guía de [uso del agente y sus funciones HTTP](./docs/USO-AGENTE-MCP.md)
 para integrar el agente en Flutter o conectar otro cliente MCP.
 
 Genera el SDK después de modificar el esquema:
@@ -161,14 +161,8 @@ Valida y despliega desde la raíz del repositorio:
 npm --prefix functions run build
 npm --prefix functions test
 firebase deploy --only dataconnect --project optio-77fd5
-firebase deploy --only functions:mcpService,functions:agentChat,functions:agentApproveAction,functions:agentRejectAction --project optio-77fd5
+firebase deploy --only functions:mcpService,functions:agentChatHttp,functions:agentApproveActionHttp,functions:agentRejectActionHttp --project optio-77fd5
 ```
 
 Revisa y acepta solamente la migración aditiva de SQL Connect. No uses
 `--force` para omitir la revisión.
-
-# Agent Functions deploying
-
-firebase deploy --only functions:mcpService,functions:agentChat,functions:agentApproveAction,functions:agentRejectAction --project optio-77fd5
-
-firebase deploy --only functions:mcpService,functions:agentChat,functions:agentApproveAction,functions:agentRejectAction --project optio-77fd5

@@ -1,120 +1,141 @@
-# Uso del agente de IA mediante MCP
+# Uso del agente de IA y del servidor MCP
 
-El agente está desplegado como funciones callable de Firebase en la región
-`us-east4`. Utiliza Gemini en Vertex AI y las herramientas del servidor MCP
-para consultar el backend. Las llamadas requieren que el usuario haya iniciado
-sesión con Firebase Authentication.
+El agente está desplegado en Cloud Functions, región `us-east4`. Utiliza Gemini
+en Vertex AI y consulta el backend a través del servidor MCP. Las tres
+funciones HTTP requieren un Firebase ID token en
+`Authorization: Bearer <token>`:
 
-## Preparación en Flutter
+| Función | Método y cuerpo JSON | Resultado |
+| --- | --- | --- |
+| `agentChatHttp` | `POST {"message":"..."}` | `reply` y `pendingAction` opcional |
+| `agentApproveActionHttp` | `POST {"actionId":"..."}` | Ejecuta la propuesta aprobada |
+| `agentRejectActionHttp` | `POST {"actionId":"..."}` | Descarta la propuesta |
 
-Si el proyecto cliente todavía no tiene Cloud Functions para Flutter, agrega
-la dependencia:
+Las URLs usan el dominio de Cloud Functions:
+
+```text
+https://us-east4-optio-77fd5.cloudfunctions.net/agentChatHttp
+https://us-east4-optio-77fd5.cloudfunctions.net/agentApproveActionHttp
+https://us-east4-optio-77fd5.cloudfunctions.net/agentRejectActionHttp
+```
+
+## Enviar un mensaje desde Flutter
+
+Si `http` aún no está declarado como dependencia:
 
 ```powershell
-flutter pub add cloud_functions
+flutter pub add http
 ```
 
-Inicializa el cliente con la misma instancia de Firebase y región del backend:
+El SDK de Firebase Authentication obtiene o renueva el token al solicitarlo:
 
 ```dart
-import 'package:cloud_functions/cloud_functions.dart';
+import 'dart:convert';
 
-final functions = FirebaseFunctions.instanceFor(region: 'us-east4');
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:http/http.dart' as http;
+
+Future<Map<String, dynamic>> sendAgentMessage(String message) async {
+  final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+  if (token == null) {
+    throw StateError('El usuario debe iniciar sesión.');
+  }
+
+  final response = await http.post(
+    Uri.parse(
+      'https://us-east4-optio-77fd5.cloudfunctions.net/agentChatHttp',
+    ),
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode({'message': message}),
+  );
+  final envelope = jsonDecode(response.body) as Map<String, dynamic>;
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    final error = envelope['error'] as Map<String, dynamic>?;
+    throw StateError(error?['message'] as String? ?? 'Falló la solicitud.');
+  }
+  return envelope['data'] as Map<String, dynamic>;
+}
 ```
 
-El SDK callable adjunta automáticamente el token del usuario autenticado. No
-envíes tokens en el cuerpo de la solicitud ni los guardes en el código.
-
-## Enviar un mensaje
-
-Invoca `agentChat` con un mensaje de hasta 4.000 caracteres:
-
-```dart
-final response = await functions
-    .httpsCallable('agentChat')
-    .call(<String, dynamic>{
-  'message': '¿Cuánto he gastado este mes?',
-});
-
-final data = Map<String, dynamic>.from(response.data as Map);
-final reply = data['reply'] as String;
-final pendingAction = data['pendingAction'];
-```
-
-La respuesta contiene:
-
-- `reply`: respuesta del agente.
-- `pendingAction`: `null` si no hay cambios propuestos; en caso contrario,
-  incluye `id`, `toolName`, `arguments`, `description`, `expiresAt` y `status`.
+`message` debe contener entre 1 y 4.000 caracteres. La respuesta incluye
+`reply` y `pendingAction`. Esta última es `null` o un objeto con `id`,
+`toolName`, `arguments`, `description`, `expiresAt` y `status`.
 
 El agente puede consultar estas herramientas MCP de solo lectura:
 `auth_me`, `backend_health`, `users_get_profile`, `finance_list_accounts`,
 `finance_get_account`, `finance_list_categories`,
 `finance_list_transactions`, `budgets_list` y `notifications_list`.
 
-## Aprobar o rechazar una acción
+## Aprobar o rechazar cambios
 
-El agente nunca ejecuta cambios al proponerlos. Antes de aprobar, muestra al
-usuario la descripción y los argumentos exactos de `pendingAction`; requiere
-una acción explícita del usuario en la interfaz.
+El agente nunca ejecuta un cambio al proponerlo. Antes de aprobar, muestra al
+usuario la descripción y los argumentos exactos de `pendingAction` y requiere
+una acción explícita en la interfaz.
 
-Para aprobar:
+Para aprobar, envía `{"actionId":"<id>"}` a `agentApproveActionHttp`. Para
+`users_delete_account`, el usuario además debe escribir literalmente
+`DELETE ACCOUNT`; el backend requiere también reautenticación reciente.
 
-```dart
-final action = Map<String, dynamic>.from(pendingAction as Map);
-final approval = <String, dynamic>{'actionId': action['id']};
+Para rechazar, envía el mismo `actionId` a `agentRejectActionHttp`. Las propuestas
+caducan en cinco minutos. Ante `FAILED_PRECONDITION`, solicita una propuesta
+nueva. Ante `UNAVAILABLE` con resultado desconocido, no reintentes
+automáticamente; comprueba el estado del backend para evitar duplicar una
+operación.
 
-if (action['toolName'] == 'users_delete_account') {
-  // Solicita que el usuario escriba literalmente esta frase.
-  approval['deleteConfirmation'] = 'DELETE ACCOUNT';
-}
+Las propuestas pueden modificar perfil, cuentas, categorías, transacciones,
+presupuestos o el estado de lectura de notificaciones. Las operaciones de
+eliminación conservan las validaciones del backend.
 
-final result = await functions
-    .httpsCallable('agentApproveAction')
-    .call(approval);
-```
+## Conectar el servidor MCP a Gemini CLI
 
-La eliminación de cuenta también requiere reautenticación reciente; la
-confirmación escrita no sustituye ese requisito. Si el usuario no aprueba,
-descarta la propuesta con:
-
-```dart
-await functions
-    .httpsCallable('agentRejectAction')
-    .call(<String, dynamic>{'actionId': action['id']});
-```
-
-Las propuestas caducan a los cinco minutos. Si `agentApproveAction` devuelve
-`failed-precondition`, solicita una propuesta nueva. Si devuelve `unavailable`
-con un resultado de ejecución desconocido, no reintentes automáticamente:
-verifica primero el estado del backend para evitar duplicar una operación.
-
-Las acciones que el agente puede proponer abarcan actualizaciones de perfil,
-cuentas, categorías, transacciones, presupuestos y notificaciones. La
-eliminación de cuenta conserva la confirmación y reautenticación exigidas por
-el backend.
-
-## Uso del servidor MCP directamente
-
-El endpoint MCP Streamable HTTP es:
+Gemini CLI puede conectar directamente el servidor MCP Streamable HTTP:
 
 ```text
 https://us-east4-optio-77fd5.cloudfunctions.net/mcpService
 ```
 
-Un cliente MCP debe enviar el Firebase ID token en
-`Authorization: Bearer <Firebase ID token>` y seguir el protocolo MCP para
-inicializar la sesión y listar o ejecutar herramientas. No expongas el token en
-logs, URLs ni repositorios.
+En `%USERPROFILE%\.gemini\settings.json`, agrega el servidor bajo `mcpServers`:
 
-El registro de conversación conserva un resumen acotado por usuario en SQL
-Connect, no el historial completo. Los registros de auditoría se escriben en
-Cloud Logging sin incluir el mensaje ni los argumentos de las herramientas.
-La eliminación de la cuenta también elimina ese resumen.
+```json
+{
+  "mcpServers": {
+    "optio-backend": {
+      "httpUrl": "https://us-east4-optio-77fd5.cloudfunctions.net/mcpService",
+      "headers": {
+        "Authorization": "Bearer ${OPTIO_FIREBASE_ID_TOKEN}"
+      },
+      "timeout": 30000,
+      "trust": false
+    }
+  }
+}
+```
 
-## Errores
+En PowerShell, establece `OPTIO_FIREBASE_ID_TOKEN` con el ID token recién
+obtenido de una sesión autenticada de la aplicación y luego inicia `gemini` en
+esa misma consola:
 
-Las funciones callable pueden devolver errores Firebase como
-`unauthenticated`, `invalid-argument`, `failed-precondition`, `unavailable` o
-`internal`. En Flutter se reciben como `FirebaseFunctionsException`; muestra
-un mensaje claro y no presentes una operación como exitosa si hubo error.
+```powershell
+$env:OPTIO_FIREBASE_ID_TOKEN = '<Firebase ID token vigente>'
+gemini
+```
+
+En Gemini CLI usa `/mcp` para comprobar la conexión y las herramientas. Los ID
+tokens de Firebase duran una hora; renueva la variable y reinicia Gemini CLI
+cuando expire. No guardes el token en `settings.json`, repositorios ni logs.
+
+## Gemini web y móvil
+
+La opción **Connected Apps** de Gemini Apps requiere autenticación OAuth 2.1
+para una conexión MCP personalizada. El servidor de este proyecto actualmente
+valida Firebase ID tokens y no implementa OAuth ni Dynamic Client Registration,
+por lo que no se puede conectar directamente desde Gemini Apps. Para ese
+producto se requiere añadir un proveedor OAuth compatible.
+
+El servicio MCP conserva autenticación Firebase y aplica las comprobaciones de
+propiedad del backend. El resumen de conversación se guarda por usuario en SQL
+Connect; no se almacena el historial completo. Los eventos de auditoría van a
+Cloud Logging sin el texto de conversación ni los argumentos de herramientas.

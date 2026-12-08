@@ -12,8 +12,7 @@ import {
 import type { DataConnect } from 'firebase-admin/data-connect';
 import {
   HttpsError,
-  onCall,
-  type CallableRequest,
+  onRequest,
 } from 'firebase-functions/v2/https';
 import {
   Client,
@@ -104,11 +103,6 @@ interface AgentDependencies {
   dataConnect: DataConnect;
 }
 
-interface CallableIdentity {
-  principal: Principal;
-  token: string;
-}
-
 export function createAgentFunctions(dependencies: AgentDependencies) {
   const options = {
     timeoutSeconds: 120,
@@ -117,10 +111,11 @@ export function createAgentFunctions(dependencies: AgentDependencies) {
     invoker: 'public' as const,
   };
 
-  const chat = onCall(options, async (request) => {
-    try {
-      const { principal, token } = await authenticate(request, dependencies.authGateway);
-      const input = parseInput(agentInputSchema, request.data);
+  const chat = createEndpoint(
+    options,
+    dependencies.authGateway,
+    async (principal, token, body) => {
+      const input = parseInput(agentInputSchema, body);
       const user = await ensureUserRecord(dependencies.dataConnect, principal);
       const { data } = await getAgentConversation(dependencies.dataConnect, {
         userId: user.id,
@@ -178,15 +173,15 @@ export function createAgentFunctions(dependencies: AgentDependencies) {
               status: nextAction.status,
             },
       };
-    } catch (error) {
-      throw mapError('The agent could not complete the request.', error);
-    }
-  });
+    },
+    'The agent could not complete the request.',
+  );
 
-  const approveAction = onCall(options, async (request) => {
-    try {
-      const { principal, token } = await authenticate(request, dependencies.authGateway);
-      const input = parseInput(actionIdInputSchema, request.data);
+  const approveAction = createEndpoint(
+    options,
+    dependencies.authGateway,
+    async (principal, token, body) => {
+      const input = parseInput(actionIdInputSchema, body);
       const user = await ensureUserRecord(dependencies.dataConnect, principal);
       const { data } = await getAgentConversation(dependencies.dataConnect, {
         userId: user.id,
@@ -269,15 +264,15 @@ export function createAgentFunctions(dependencies: AgentDependencies) {
         toolName: action.toolName,
         result: toolResult,
       };
-    } catch (error) {
-      throw mapError('The approved action could not be completed.', error);
-    }
-  });
+    },
+    'The approved action could not be completed.',
+  );
 
-  const rejectAction = onCall(options, async (request) => {
-    try {
-      const { principal } = await authenticate(request, dependencies.authGateway);
-      const input = parseInput(actionIdInputSchema, request.data);
+  const rejectAction = createEndpoint(
+    options,
+    dependencies.authGateway,
+    async (principal, _token, body) => {
+      const input = parseInput(actionIdInputSchema, body);
       const user = await ensureUserRecord(dependencies.dataConnect, principal);
       const { data } = await getAgentConversation(dependencies.dataConnect, {
         userId: user.id,
@@ -303,12 +298,51 @@ export function createAgentFunctions(dependencies: AgentDependencies) {
         toolName: parsePendingAction(conversation.pendingAction).toolName,
       });
       return { status: 'rejected' };
-    } catch (error) {
-      throw mapError('The pending action could not be rejected.', error);
-    }
-  });
+    },
+    'The pending action could not be rejected.',
+  );
 
   return { chat, approveAction, rejectAction };
+}
+
+function createEndpoint(
+  options: {
+    timeoutSeconds: number;
+    memory: '512MiB';
+    maxInstances: number;
+    invoker: 'public';
+  },
+  authGateway: AuthGateway,
+  handler: (
+    principal: Principal,
+    token: string,
+    body: unknown,
+  ) => Promise<unknown>,
+  errorMessage: string,
+) {
+  return onRequest(options, async (request, response) => {
+    if (request.method !== 'POST') {
+      response.set('Allow', 'POST').status(405).end();
+      return;
+    }
+    try {
+      const { principal, token } = await authenticate(
+        request.headers.authorization,
+        authGateway,
+      );
+      const result = await handler(principal, token, request.body);
+      response.status(200).json({ success: true, data: result });
+    } catch (error) {
+      const httpsError = mapError(errorMessage, error);
+      response.status(httpStatus(httpsError.code)).json({
+        success: false,
+        error: {
+          code: httpsError.code.replace(/-/g, '_').toUpperCase(),
+          message: httpsError.message,
+        },
+      });
+    }
+  });
 }
 
 async function generateAgentResponse(
@@ -410,13 +444,9 @@ async function callMcpTool(
 }
 
 async function authenticate(
-  request: CallableRequest<unknown>,
+  authorization: string | string[] | undefined,
   authGateway: AuthGateway,
-): Promise<CallableIdentity> {
-  if (request.auth === undefined) {
-    throw new HttpsError('unauthenticated', 'Sign in before using the agent.');
-  }
-  const authorization = request.rawRequest.headers.authorization;
+): Promise<{ principal: Principal; token: string }> {
   if (typeof authorization !== 'string') {
     throw new HttpsError('unauthenticated', 'A Firebase ID token is required.');
   }
@@ -430,9 +460,6 @@ async function authenticate(
   }
   try {
     const principal = await authGateway.verifyIdToken(token);
-    if (principal.uid !== request.auth.uid) {
-      throw new HttpsError('unauthenticated', 'The Firebase identity is invalid.');
-    }
     return { principal, token };
   } catch (error) {
     if (error instanceof HttpsError) throw error;
@@ -581,4 +608,28 @@ function mapError(message: string, error: unknown): HttpsError {
   if (error instanceof HttpsError) return error;
   console.error(message, error);
   return new HttpsError('internal', message);
+}
+
+function httpStatus(code: HttpsError['code']): number {
+  switch (code) {
+    case 'unauthenticated':
+      return 401;
+    case 'permission-denied':
+      return 403;
+    case 'invalid-argument':
+      return 400;
+    case 'not-found':
+      return 404;
+    case 'failed-precondition':
+    case 'aborted':
+      return 409;
+    case 'resource-exhausted':
+      return 429;
+    case 'unavailable':
+      return 503;
+    case 'deadline-exceeded':
+      return 504;
+    default:
+      return 500;
+  }
 }
