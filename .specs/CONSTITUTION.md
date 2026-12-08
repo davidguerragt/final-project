@@ -165,22 +165,4 @@ Al recibir una nueva tarea o feature, debes seguir este orden:
 * **Linting:** Aplicar reglas estrictas de linting y formateo tanto en Flutter como en el backend.
 * **Revisiones de Código:** Todo cambio debe pasar por revisión de al menos un desarrollador adicional.
 
-### 5.5. Arquitectura de microservicios
-
-### 5.6. Principios no negociables
-
-### 5.8. Rol de la IA
-
-### 5.9. Reglas de negocio estrictas
-
-## 6.Fases del desarrollo
-
-### 6.1. Fase 1 - Documentación de la definición
-
-
-
-### 6.2. Fase 2 - Generación de la aplicación móvil
-### 6.3. Fase 3 - Generación del backend de la aplicación móvil
-### 6.4. Fase 4 - Generación del servidor MCP del proyecto
-### 6.5. Fase 5 - Generación del agente de IA del proyecto
 

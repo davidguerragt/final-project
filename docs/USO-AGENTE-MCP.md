@@ -127,6 +127,28 @@ En Gemini CLI usa `/mcp` para comprobar la conexión y las herramientas. Los ID
 tokens de Firebase duran una hora; renueva la variable y reinicia Gemini CLI
 cuando expire. No guardes el token en `settings.json`, repositorios ni logs.
 
+## Conectar el Firebase MCP server a VS Code y Copilot
+
+El archivo `.vscode/mcp.json` configura el servidor oficial de Firebase MCP
+usando Firebase CLI. Requiere Node.js y npm. Inicia sesión en Firebase CLI
+desde PowerShell:
+
+```powershell
+npx -y firebase-tools@latest login
+```
+
+Después, reinicia el servidor `firebase` en **Chat: Open Customizations** >
+**MCP Servers** o vuelve a abrir el workspace. El servidor usa las credenciales
+de Firebase CLI de tu usuario, no el ID token de la aplicación. La configuración
+limita las herramientas a Authentication, Data Connect y Cloud Functions,
+además de las herramientas principales que Firebase MCP siempre habilita.
+
+Para comprobar la conexión, pide a Copilot que use `firebase_get_environment` o
+`firebase_list_projects`. Selecciona el proyecto correcto antes de realizar
+operaciones; Firebase MCP también expone herramientas que pueden modificar
+recursos o desplegar servicios, así que revisa las herramientas y confirma
+cuidadosamente cualquier operación de escritura o despliegue.
+
 ## Gemini web y móvil
 
 La opción **Connected Apps** de Gemini Apps requiere autenticación OAuth 2.1

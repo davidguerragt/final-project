@@ -835,6 +835,7 @@ class FunctionsFinanceApi {
   }
 
   Future<void> upsertTransaction(FinanceTransaction transaction) async {
+    // ignore: avoid_print
     print('upsertTransaction: $transaction');
     await _request(
       'POST',

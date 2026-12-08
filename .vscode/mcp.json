@@ -1,0 +1,22 @@
+{
+	"servers": {
+		"firebase": {
+			"type": "stdio",
+			"command": "npx",
+			"args": [
+				"-y",
+				"firebase-tools@latest",
+				"mcp",
+				"--dir",
+				"${workspaceFolder}",
+				"--only",
+				"auth,dataconnect,functions"
+			]
+		},
+		"my-mcp-server-a2432bbc-agent-chat": {
+			"url": "https://agentchat-33gzcsqhxq-uk.a.run.app",
+			"type": "http"
+		}
+	},
+	"inputs": []
+}

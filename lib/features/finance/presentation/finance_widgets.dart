@@ -27,6 +27,7 @@ int? parsePositiveAmount(String value) {
 
 String financeFailureMessage(BuildContext context, FinanceFailure failure) {
   final localizations = context.l10n;
+  // ignore: avoid_print
   print('financeFailureMessage: $failure');
   return switch (failure) {
     FinanceFailure.invalidAccount => localizations.invalidAccount,
