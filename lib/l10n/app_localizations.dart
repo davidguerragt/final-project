@@ -737,25 +737,25 @@ abstract class AppLocalizations {
   /// No description provided for @financeBackendUnavailable.
   ///
   /// In es, this message translates to:
-  /// **'El servicio financiero no está disponible y no hay una copia local.'**
+  /// **'El servicio financiero no está disponible. Comprueba tu conexión e inténtalo de nuevo.'**
   String get financeBackendUnavailable;
 
   /// No description provided for @financeAuthenticationRequired.
   ///
   /// In es, this message translates to:
-  /// **'Inicia sesión otra vez para sincronizar tus datos financieros.'**
+  /// **'Inicia sesión otra vez para acceder a tus registros financieros en la nube.'**
   String get financeAuthenticationRequired;
 
   /// No description provided for @financeSyncPending.
   ///
   /// In es, this message translates to:
-  /// **'Guardado en este dispositivo. Se sincronizará al recuperar la conexión.'**
+  /// **'Hay registros financieros locales pendientes de subir antes de continuar en modo solo nube.'**
   String get financeSyncPending;
 
   /// No description provided for @financeSyncRejected.
   ///
   /// In es, this message translates to:
-  /// **'Guardado en este dispositivo, pero el servidor rechazó el cambio. Revísalo e inténtalo de nuevo.'**
+  /// **'El servicio financiero rechazó el cambio. Revísalo e inténtalo de nuevo.'**
   String get financeSyncRejected;
 
   /// No description provided for @amountMustBePositive.

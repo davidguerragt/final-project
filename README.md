@@ -52,20 +52,19 @@ lib/
     domain/         # Auth contract, user entity and input validation
     presentation/   # Screens, widgets and Riverpod providers
   features/finance/
-    data/            # Encrypted local repository
+    data/            # Cloud repository and one-time legacy cache migration
     domain/          # Accounts, categories, transactions and budgets
     presentation/    # Finance screens, forms and providers
   l10n/             # Spanish and English ARB translations
 test/               # Widget and unit tests
 ```
 
-Finance records are stored encrypted on-device and scoped to the signed-in
-user. The app synchronizes account, category, transaction, and budget changes
-with the authenticated Cloud Functions API when online. Changes made offline
-remain in the encrypted cache and are retried the next time finance data is
-loaded or edited. Existing local IDs are migrated to UUIDs before their first
-upload so retries are idempotent. If the same record changed on multiple
-devices, the pending local version wins; unrelated remote changes are merged.
+Account, category, transaction, and budget records are stored in the
+authenticated Cloud Functions backend and scoped to the signed-in user. The app
+does not create or update finance records locally and requires an available
+backend for reads and writes. On first startup, legacy local records are
+uploaded before the local finance cache is cleared; if migration cannot finish,
+the cache is retained and the app reports the error rather than losing data.
 
 ## Firebase Functions backend
 
@@ -77,8 +76,7 @@ secret or a direct PostgreSQL client.
 
 The Flutter app builds its Functions URLs from `FIREBASE_PROJECT_ID` and uses
 the `us-east4` region. Deploy SQL Connect and Functions before testing remote
-sync; without a deployed backend, the app continues to use its encrypted local
-cache and reports changes that are waiting to sync.
+access; without a deployed backend, finance records cannot be read or changed.
 
 After changing `dataconnect/schema/schema.gql` or the connector operations,
 regenerate the local Admin SDK from the repository root:

@@ -27,12 +27,13 @@ FinanceRepository financeRepository(Ref ref) {
   }
 
   final useBackend = FirebaseBootstrap.isInitialized;
+  if (!useBackend) return CloudUnavailableFinanceRepository();
+
   final cache = SecureFinanceRepository(
     userId: user.id,
     store: ref.watch(financeKeyValueStoreProvider),
-    normalizeLegacyIdsForBackend: useBackend,
+    normalizeLegacyIdsForBackend: true,
   );
-  if (!useBackend) return cache;
 
   final client = http.Client();
   ref.onDispose(client.close);

@@ -343,19 +343,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeBackendUnavailable =>
-      'The finance service is unavailable and there is no local copy yet.';
+      'The finance service is unavailable. Check your connection and try again.';
 
   @override
   String get financeAuthenticationRequired =>
-      'Sign in again to synchronize your finance data.';
+      'Sign in again to access your cloud finance records.';
 
   @override
   String get financeSyncPending =>
-      'Saved on this device. Waiting for a connection to sync.';
+      'Legacy finance records are waiting to be uploaded before cloud-only access can continue.';
 
   @override
   String get financeSyncRejected =>
-      'Saved on this device, but the server rejected the change. Review it and try again.';
+      'The finance service rejected the change. Review it and try again.';
 
   @override
   String get amountMustBePositive => 'Enter an amount greater than zero.';

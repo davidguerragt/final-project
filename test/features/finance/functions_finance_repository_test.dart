@@ -49,6 +49,104 @@ void main() {
   });
 
   test(
+    'saves transactions remotely without persisting them in the cache',
+    () async {
+      const accountId = 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2';
+      const categoryId = '687fad1a-0f7d-471c-b386-9a7d27b69f83';
+      final requests = <http.Request>[];
+      final remoteTransactions = <Object>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          final data = switch (request.url.path) {
+            '/financeService/v1/accounts' => [
+              {
+                'id': accountId,
+                'name': 'Cash',
+                'type': 'CASH',
+                'initialBalanceMinor': 0,
+                'currencyCode': 'USD',
+                'bankName': null,
+              },
+            ],
+            '/financeService/v1/categories' => [
+              {
+                'id': categoryId,
+                'name': 'Food',
+                'description': '',
+                'type': 'BOTH',
+              },
+            ],
+            '/financeService/v1/transactions' => remoteTransactions,
+            _ => <Object>[],
+          };
+          return http.Response(
+            jsonEncode({'success': true, 'data': data}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+
+        remoteTransactions.add(jsonDecode(request.body));
+        return http.Response(
+          jsonEncode({'success': true, 'data': <String, Object>{}}),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final store = _MemoryFinanceStore();
+      final cache = SecureFinanceRepository(userId: 'cloud-user', store: store);
+      final repository = FunctionsFinanceRepository(
+        cache: cache,
+        api: FunctionsFinanceApi(
+          projectId: 'optio-77fd5',
+          getIdToken: () async => 'firebase-id-token',
+          client: client,
+        ),
+      );
+      final transaction = FinanceTransaction(
+        id: 'a0f4e3e1-9c2a-4daf-a3b6-ae0c47e13f85',
+        accountId: accountId,
+        categoryId: categoryId,
+        type: FinanceTransactionType.expense,
+        amountMinorUnits: 2550,
+        date: DateTime.utc(2026, 12, 2),
+        description: 'Lunch',
+      );
+
+      final result = await repository.saveTransaction(transaction);
+
+      expect(
+        result.fold((failure) => fail('Unexpected failure: $failure'), (
+          snapshot,
+        ) {
+          expect(snapshot.transactions, [transaction]);
+          return snapshot.transactions.single;
+        }),
+        transaction,
+      );
+      expect(
+        requests.any(
+          (request) =>
+              request.method == 'POST' &&
+              request.url.path == '/financeService/v1/transactions' &&
+              request.headers['authorization'] == 'Bearer firebase-id-token',
+        ),
+        isTrue,
+      );
+      expect(
+        (await cache.load()).fold(
+          (failure) => fail('Unexpected cache failure: $failure'),
+          (snapshot) => snapshot.transactions,
+        ),
+        isEmpty,
+      );
+      expect(await repository.hasPendingChanges(), isFalse);
+      client.close();
+    },
+  );
+
+  test(
     'skips legacy transactions with invalid references but syncs valid data',
     () async {
       const accountId = 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2';
@@ -139,7 +237,10 @@ void main() {
 
       final result = await repository.load();
 
-      expect(result.isRight(), isTrue);
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        FinanceFailure.syncPending,
+      );
       final writes = requests.where((request) => request.method == 'POST');
       final writePaths = writes.map((request) => request.url.path).toList();
       expect(writePaths, contains('/financeService/v1/transactions'));
@@ -214,12 +315,13 @@ void main() {
         'snapshot': snapshot.toJson(),
         'baseline': snapshot.toJson(),
       });
+      final cache = SecureFinanceRepository(
+        userId: 'sync-user',
+        store: store,
+        normalizeLegacyIdsForBackend: true,
+      );
       final repository = FunctionsFinanceRepository(
-        cache: SecureFinanceRepository(
-          userId: 'sync-user',
-          store: store,
-          normalizeLegacyIdsForBackend: true,
-        ),
+        cache: cache,
         api: FunctionsFinanceApi(
           projectId: 'optio-77fd5',
           getIdToken: () async => 'firebase-id-token',
@@ -237,6 +339,13 @@ void main() {
       expect(writePaths, contains('/financeService/v1/transactions'));
       expect(writePaths, contains('/budgetService/v1/budgets'));
       expect(await repository.hasPendingChanges(), isFalse);
+      expect(
+        (await cache.load()).fold(
+          (failure) => fail('Unexpected cache failure: $failure'),
+          (snapshot) => snapshot,
+        ),
+        FinanceSnapshot.empty,
+      );
       client.close();
     },
   );
@@ -368,6 +477,155 @@ void main() {
   );
 
   test(
+    'rejects transactions whose references are absent from cloud data',
+    () async {
+      const accountId = 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2';
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          final accounts = request.url.path == '/financeService/v1/accounts'
+              ? [
+                  {
+                    'id': accountId,
+                    'name': 'Cash',
+                    'type': 'CASH',
+                    'initialBalanceMinor': 0,
+                    'currencyCode': 'USD',
+                    'bankName': null,
+                  },
+                ]
+              : <Object>[];
+          return http.Response(
+            jsonEncode({'success': true, 'data': accounts}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({'success': true, 'data': <String, Object>{}}),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final cache = SecureFinanceRepository(
+        userId: 'missing-reference',
+        store: _MemoryFinanceStore(),
+      );
+      final repository = FunctionsFinanceRepository(
+        cache: cache,
+        api: FunctionsFinanceApi(
+          projectId: 'optio-77fd5',
+          getIdToken: () async => 'firebase-id-token',
+          client: client,
+        ),
+      );
+
+      final result = await repository.saveTransaction(
+        FinanceTransaction(
+          id: 'a0f4e3e1-9c2a-4daf-a3b6-ae0c47e13f85',
+          accountId: accountId,
+          categoryId: '687fad1a-0f7d-471c-b386-9a7d27b69f83',
+          type: FinanceTransactionType.expense,
+          amountMinorUnits: 2550,
+          date: DateTime.utc(2026, 12, 2),
+        ),
+      );
+
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        FinanceFailure.invalidTransactionReferences,
+      );
+      expect(requests.any((request) => request.method == 'POST'), isFalse);
+      expect(
+        (await cache.load()).fold(
+          (failure) => fail('Unexpected cache failure: $failure'),
+          (snapshot) => snapshot.transactions,
+        ),
+        isEmpty,
+      );
+      client.close();
+    },
+  );
+
+  test(
+    'maps cloud reference rejection to the transaction references failure',
+    () async {
+      const accountId = 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2';
+      const categoryId = '687fad1a-0f7d-471c-b386-9a7d27b69f83';
+      final client = MockClient((request) async {
+        if (request.method == 'GET') {
+          final data = switch (request.url.path) {
+            '/financeService/v1/accounts' => [
+              {
+                'id': accountId,
+                'name': 'Cash',
+                'type': 'CASH',
+                'initialBalanceMinor': 0,
+                'currencyCode': 'USD',
+                'bankName': null,
+              },
+            ],
+            '/financeService/v1/categories' => [
+              {
+                'id': categoryId,
+                'name': 'Food',
+                'description': '',
+                'type': 'BOTH',
+              },
+            ],
+            _ => <Object>[],
+          };
+          return http.Response(
+            jsonEncode({'success': true, 'data': data}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'success': false,
+            'error': {
+              'code': 'ACCOUNT_NOT_FOUND',
+              'message': 'The account was not found.',
+            },
+          }),
+          404,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final repository = FunctionsFinanceRepository(
+        cache: SecureFinanceRepository(
+          userId: 'cloud-reference-race',
+          store: _MemoryFinanceStore(),
+        ),
+        api: FunctionsFinanceApi(
+          projectId: 'optio-77fd5',
+          getIdToken: () async => 'firebase-id-token',
+          client: client,
+        ),
+      );
+
+      final result = await repository.saveTransaction(
+        FinanceTransaction(
+          id: 'a0f4e3e1-9c2a-4daf-a3b6-ae0c47e13f85',
+          accountId: accountId,
+          categoryId: categoryId,
+          type: FinanceTransactionType.expense,
+          amountMinorUnits: 2550,
+          date: DateTime.utc(2026, 12, 2),
+        ),
+      );
+
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        FinanceFailure.invalidTransactionReferences,
+      );
+      client.close();
+    },
+  );
+
+  test(
     'does not create accounts or transactions when account identity is ambiguous',
     () async {
       const localAccountId = 'ec0f6a4e-eaef-4d01-ae2c-85cf6976ba7d';
@@ -458,7 +716,10 @@ void main() {
 
       final result = await repository.load();
 
-      expect(result.isRight(), isTrue);
+      expect(
+        result.fold((failure) => failure, (_) => null),
+        FinanceFailure.syncPending,
+      );
       final writes = requests.where((request) => request.method == 'POST');
       expect(
         writes.any(
@@ -473,45 +734,20 @@ void main() {
     },
   );
 
-  test('returns cached finance data when the backend is offline', () async {
-    final store = _MemoryFinanceStore();
-    final cache = SecureFinanceRepository(userId: 'offline-user', store: store);
-    await cache.saveCategory(
-      const FinanceCategory(
-        id: 'local-category',
-        name: 'Food',
-        description: '',
-      ),
-    );
-    final client = MockClient(
-      (_) async => throw http.ClientException('Network unavailable'),
-    );
-    final repository = FunctionsFinanceRepository(
-      cache: cache,
-      api: FunctionsFinanceApi(
-        projectId: 'optio-77fd5',
-        getIdToken: () async => 'firebase-id-token',
-        client: client,
-      ),
-    );
-
-    final result = await repository.load();
-
-    expect(
-      result.fold((failure) => failure, (snapshot) => snapshot.categories),
-      hasLength(1),
-    );
-    expect(await repository.hasPendingChanges(), isTrue);
-    client.close();
-  });
-
   test(
-    'keeps offline writes in the encrypted cache for a later retry',
+    'does not read local finance data when the backend is offline',
     () async {
       final store = _MemoryFinanceStore();
       final cache = SecureFinanceRepository(
-        userId: 'offline-write',
+        userId: 'offline-user',
         store: store,
+      );
+      await cache.saveCategory(
+        const FinanceCategory(
+          id: 'local-category',
+          name: 'Food',
+          description: '',
+        ),
       );
       final client = MockClient(
         (_) async => throw http.ClientException('Network unavailable'),
@@ -524,30 +760,58 @@ void main() {
           client: client,
         ),
       );
-      const account = FinanceAccount(
-        id: 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2',
-        name: 'Cash',
-        type: FinanceAccountType.cash,
-        initialBalanceMinorUnits: 1200,
-      );
 
-      final result = await repository.saveAccount(account);
+      final result = await repository.load();
 
       expect(
         result.fold((failure) => failure, (_) => null),
-        FinanceFailure.syncPending,
+        FinanceFailure.backendUnavailable,
       );
       expect(await repository.hasPendingChanges(), isTrue);
-      expect(
-        (await cache.load()).fold(
-          (failure) => <FinanceAccount>[],
-          (snapshot) => snapshot.accounts,
-        ),
-        contains(account),
-      );
       client.close();
     },
   );
+
+  test('does not persist finance writes when the backend is offline', () async {
+    final store = _MemoryFinanceStore();
+    final cache = SecureFinanceRepository(
+      userId: 'offline-write',
+      store: store,
+    );
+    final client = MockClient(
+      (_) async => throw http.ClientException('Network unavailable'),
+    );
+    final repository = FunctionsFinanceRepository(
+      cache: cache,
+      api: FunctionsFinanceApi(
+        projectId: 'optio-77fd5',
+        getIdToken: () async => 'firebase-id-token',
+        client: client,
+      ),
+    );
+    const account = FinanceAccount(
+      id: 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2',
+      name: 'Cash',
+      type: FinanceAccountType.cash,
+      initialBalanceMinorUnits: 1200,
+    );
+
+    final result = await repository.saveAccount(account);
+
+    expect(
+      result.fold((failure) => failure, (_) => null),
+      FinanceFailure.backendUnavailable,
+    );
+    expect(await repository.hasPendingChanges(), isFalse);
+    expect(
+      (await cache.load()).fold(
+        (failure) => <FinanceAccount>[],
+        (snapshot) => snapshot.accounts,
+      ),
+      isEmpty,
+    );
+    client.close();
+  });
 
   test('maps SQL Connect DTOs into the finance snapshot', () async {
     final client = MockClient((request) async {

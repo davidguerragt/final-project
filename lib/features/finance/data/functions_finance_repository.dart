@@ -19,46 +19,25 @@ class FunctionsFinanceRepository implements FinanceRepository {
 
   final SecureFinanceRepository _cache;
   final FunctionsFinanceApi _api;
+  Future<void>? _cloudOnlyPreparation;
+  bool _isCloudOnlyPrepared = false;
 
   Future<bool> hasPendingChanges() async {
     final result = await _cache.loadCacheState();
-    return result.fold(
-      (_) => false,
-      (state) => state.baseline == null
-          ? !_isEmpty(state.snapshot)
-          : state.snapshot != state.baseline,
-    );
+    return result.fold((_) => false, _hasPendingChanges);
   }
 
   @override
   Future<FinanceResult<FinanceSnapshot>> load() async {
-    final cached = await _cache.loadCacheState();
-    final cacheState = cached.fold<FinanceCacheState?>(
-      (_) => null,
-      (state) => state,
-    );
-    if (cacheState == null) {
-      return cached.fold(
-        (failure) => Left(failure),
-        (_) => const Left(FinanceFailure.invalidStoredData),
-      );
-    }
-
     try {
-      return Right(await _synchronize(cacheState));
+      await _prepareCloudOnly();
+      return Right(await _api.load());
     } on _FunctionsFailure catch (error) {
-      if ((error.failure == FinanceFailure.backendUnavailable ||
-              error.failure == FinanceFailure.authenticationRequired ||
-              error.failure == FinanceFailure.syncPending ||
-              error.failure == FinanceFailure.syncRejected) &&
-          _hasCachedData(cacheState)) {
-        return Right(cacheState.snapshot);
-      }
       return Left(error.failure);
     } on http.ClientException {
-      return _offlineLoad(cacheState);
+      return const Left(FinanceFailure.backendUnavailable);
     } on TimeoutException {
-      return _offlineLoad(cacheState);
+      return const Left(FinanceFailure.backendUnavailable);
     } on FormatException {
       return const Left(FinanceFailure.syncRejected);
     }
@@ -66,66 +45,213 @@ class FunctionsFinanceRepository implements FinanceRepository {
 
   @override
   Future<FinanceResult<FinanceSnapshot>> saveAccount(FinanceAccount account) =>
-      _saveLocally(() => _cache.saveAccount(account));
+      account.name.trim().isEmpty ||
+          account.initialBalanceMinorUnits < 0 ||
+          (account.type == FinanceAccountType.bank &&
+              (account.bankName?.trim().isEmpty ?? true))
+      ? Future.value(const Left(FinanceFailure.invalidAccount))
+      : _saveRemotely(() => _api.upsertAccount(account));
 
   @override
   Future<FinanceResult<FinanceSnapshot>> deleteAccount(String accountId) =>
-      _saveLocally(() => _cache.deleteAccount(accountId));
+      _saveRemotely(() => _api.delete('finance', 'accounts', accountId));
 
   @override
   Future<FinanceResult<FinanceSnapshot>> saveCategory(
     FinanceCategory category,
-  ) => _saveLocally(() => _cache.saveCategory(category));
+  ) {
+    final normalized = category.copyWith(
+      name: category.name.trim(),
+      description: category.description.trim(),
+    );
+    if (normalized.name.isEmpty) {
+      return Future.value(const Left(FinanceFailure.invalidCategory));
+    }
+
+    return _saveRemotely(
+      () => _api.upsertCategory(normalized),
+      validate: (current) {
+        final duplicate = current.categories.any(
+          (item) =>
+              item.id != normalized.id &&
+              item.name.trim().toLowerCase() == normalized.name.toLowerCase(),
+        );
+        return duplicate ? FinanceFailure.duplicateCategory : null;
+      },
+    );
+  }
 
   @override
   Future<FinanceResult<FinanceSnapshot>> deleteCategory(String categoryId) =>
-      _saveLocally(() => _cache.deleteCategory(categoryId));
+      _saveRemotely(() => _api.delete('finance', 'categories', categoryId));
 
   @override
   Future<FinanceResult<FinanceSnapshot>> saveTransaction(
     FinanceTransaction transaction,
-  ) => _saveLocally(() => _cache.saveTransaction(transaction));
+  ) {
+    if (transaction.amountMinorUnits <= 0 ||
+        transaction.description.trim().length > 120) {
+      return Future.value(const Left(FinanceFailure.invalidTransaction));
+    }
+
+    return _saveRemotely(
+      () => _api.upsertTransaction(transaction),
+      validate: (current) {
+        final hasAccount = current.accounts.any(
+          (account) => account.id == transaction.accountId,
+        );
+        final hasCategory = current.categories.any(
+          (category) => category.id == transaction.categoryId,
+        );
+        return hasAccount && hasCategory
+            ? null
+            : FinanceFailure.invalidTransactionReferences;
+      },
+    );
+  }
 
   @override
   Future<FinanceResult<FinanceSnapshot>> deleteTransaction(
     String transactionId,
-  ) => _saveLocally(() => _cache.deleteTransaction(transactionId));
+  ) => _saveRemotely(
+    () => _api.delete('finance', 'transactions', transactionId),
+  );
 
   @override
-  Future<FinanceResult<FinanceSnapshot>> saveBudget(FinanceBudget budget) =>
-      _saveLocally(() => _cache.saveBudget(budget));
+  Future<FinanceResult<FinanceSnapshot>> saveBudget(FinanceBudget budget) {
+    if (budget.limitMinorUnits <= 0) {
+      return Future.value(const Left(FinanceFailure.invalidBudget));
+    }
+
+    return _saveRemotely(
+      () => _api.upsertBudget(budget),
+      validate: (current) {
+        if (!current.categories.any(
+          (category) => category.id == budget.categoryId,
+        )) {
+          return FinanceFailure.invalidBudget;
+        }
+        final duplicate = current.budgets.any(
+          (item) =>
+              item.id != budget.id &&
+              item.categoryId == budget.categoryId &&
+              item.period == budget.period,
+        );
+        return duplicate ? FinanceFailure.duplicateBudget : null;
+      },
+    );
+  }
 
   @override
   Future<FinanceResult<FinanceSnapshot>> deleteBudget(String budgetId) =>
-      _saveLocally(() => _cache.deleteBudget(budgetId));
-
-  Future<FinanceResult<FinanceSnapshot>> _saveLocally(
-    Future<FinanceResult<FinanceSnapshot>> Function() operation,
-  ) async {
-    final saved = await operation();
-    return saved.fold((failure) async => Left(failure), (_) async {
-      final result = await _cache.loadCacheState();
-      final state = result.fold<FinanceCacheState?>(
-        (_) => null,
-        (value) => value,
+      _saveRemotely(
+        () => _api.delete('budgets', 'budgets', budgetId),
+        validate: (current) {
+          final budgetIndex = current.budgets.indexWhere(
+            (item) => item.id == budgetId,
+          );
+          if (budgetIndex == -1) return null;
+          final budget = current.budgets[budgetIndex];
+          return current.transactions.any(
+                (transaction) =>
+                    transaction.categoryId == budget.categoryId &&
+                    _isInCurrentPeriod(transaction, budget.period),
+              )
+              ? FinanceFailure.budgetInUse
+              : null;
+        },
       );
-      if (state == null) return const Left(FinanceFailure.storageUnavailable);
-      try {
-        return Right(await _synchronize(state));
-      } on _FunctionsFailure catch (error) {
-        return Left(
-          error.failure == FinanceFailure.backendUnavailable
-              ? FinanceFailure.syncPending
-              : error.failure,
-        );
-      } on http.ClientException {
-        return const Left(FinanceFailure.syncPending);
-      } on TimeoutException {
-        return const Left(FinanceFailure.syncPending);
-      } on FormatException {
-        return const Left(FinanceFailure.syncRejected);
+
+  Future<FinanceResult<FinanceSnapshot>> _saveRemotely(
+    Future<void> Function() operation, {
+    FinanceFailure? Function(FinanceSnapshot snapshot)? validate,
+  }) async {
+    try {
+      await _prepareCloudOnly();
+      if (validate != null) {
+        final current = await _api.load();
+        final failure = validate(current);
+        if (failure != null) return Left(failure);
       }
-    });
+      await operation();
+      return Right(await _api.load());
+    } on _FunctionsFailure catch (error) {
+      return Left(error.failure);
+    } on http.ClientException {
+      return const Left(FinanceFailure.backendUnavailable);
+    } on TimeoutException {
+      return const Left(FinanceFailure.backendUnavailable);
+    } on FormatException {
+      return const Left(FinanceFailure.syncRejected);
+    }
+  }
+
+  Future<void> _prepareCloudOnly() async {
+    if (_isCloudOnlyPrepared) return;
+    final running = _cloudOnlyPreparation;
+    if (running != null) return running;
+
+    final preparation = _migrateLocalData();
+    _cloudOnlyPreparation = preparation;
+    try {
+      await preparation;
+      _isCloudOnlyPrepared = true;
+    } finally {
+      _cloudOnlyPreparation = null;
+    }
+  }
+
+  Future<void> _migrateLocalData() async {
+    while (true) {
+      final state = await _readCacheState();
+      if (_hasPendingChanges(state)) {
+        await _synchronize(state);
+      }
+
+      final current = await _readCacheState();
+      if (_hasPendingChanges(current)) continue;
+      if (_isEmpty(current.snapshot) &&
+          current.baseline == FinanceSnapshot.empty) {
+        return;
+      }
+
+      final result = await _cache.storeSyncedState(
+        FinanceSnapshot.empty,
+        FinanceSnapshot.empty,
+        expectedSnapshot: current.snapshot,
+        expectedBaseline: current.baseline,
+      );
+      final cleared = result.fold(
+        (failure) => throw _FunctionsFailure(failure),
+        (stored) => stored,
+      );
+      if (cleared) return;
+    }
+  }
+
+  Future<FinanceCacheState> _readCacheState() async {
+    final result = await _cache.loadCacheState();
+    return result.fold(
+      (failure) => throw _FunctionsFailure(failure),
+      (state) => state,
+    );
+  }
+
+  bool _hasPendingChanges(FinanceCacheState state) => state.baseline == null
+      ? !_isEmpty(state.snapshot)
+      : state.snapshot != state.baseline;
+
+  bool _isInCurrentPeriod(
+    FinanceTransaction transaction,
+    FinanceBudgetPeriod period,
+  ) {
+    final start = budgetPeriodStart(period, DateTime.now());
+    final end = switch (period) {
+      FinanceBudgetPeriod.weekly => start.add(const Duration(days: 7)),
+      FinanceBudgetPeriod.monthly => DateTime(start.year, start.month + 1),
+      FinanceBudgetPeriod.yearly => DateTime(start.year + 1),
+    };
+    return !transaction.date.isBefore(start) && transaction.date.isBefore(end);
   }
 
   Future<FinanceSnapshot> _synchronize(FinanceCacheState state) async {
@@ -572,14 +698,49 @@ class FunctionsFinanceRepository implements FinanceRepository {
       snapshot.categories.isEmpty &&
       snapshot.transactions.isEmpty &&
       snapshot.budgets.isEmpty;
+}
 
-  bool _hasCachedData(FinanceCacheState state) =>
-      state.baseline != null || !_isEmpty(state.snapshot);
+class CloudUnavailableFinanceRepository implements FinanceRepository {
+  Future<FinanceResult<FinanceSnapshot>> _unavailable() async =>
+      const Left(FinanceFailure.backendUnavailable);
 
-  FinanceResult<FinanceSnapshot> _offlineLoad(FinanceCacheState state) {
-    if (_hasCachedData(state)) return Right(state.snapshot);
-    return const Left(FinanceFailure.backendUnavailable);
-  }
+  @override
+  Future<FinanceResult<FinanceSnapshot>> load() => _unavailable();
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> saveAccount(FinanceAccount account) =>
+      _unavailable();
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> deleteAccount(String accountId) =>
+      _unavailable();
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> saveCategory(
+    FinanceCategory category,
+  ) => _unavailable();
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> deleteCategory(String categoryId) =>
+      _unavailable();
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> saveTransaction(
+    FinanceTransaction transaction,
+  ) => _unavailable();
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> deleteTransaction(
+    String transactionId,
+  ) => _unavailable();
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> saveBudget(FinanceBudget budget) =>
+      _unavailable();
+
+  @override
+  Future<FinanceResult<FinanceSnapshot>> deleteBudget(String budgetId) =>
+      _unavailable();
 }
 
 class FunctionsFinanceApi {
@@ -711,6 +872,18 @@ class FunctionsFinanceApi {
     final response = await request.timeout(const Duration(seconds: 20));
     if (method == 'DELETE' && response.statusCode == 404) return null;
     if (response.statusCode == 404) {
+      try {
+        final envelope = _object(jsonDecode(response.body));
+        final error = _object(envelope['error']);
+        final code = error['code'] as String?;
+        if (code != null && code != 'NOT_FOUND') {
+          throw _FunctionsFailure(
+            _mapError(code, service: service, path: path),
+          );
+        }
+      } on FormatException {
+        throw const _FunctionsFailure(FinanceFailure.backendUnavailable);
+      }
       throw const _FunctionsFailure(FinanceFailure.backendUnavailable);
     }
     if (response.statusCode == 401 || response.statusCode == 403) {
@@ -729,7 +902,9 @@ class FunctionsFinanceApi {
           'status=${response.statusCode}, code=${error['code'] ?? 'unknown'}',
         );
       }
-      throw _FunctionsFailure(_mapError(error['code'] as String?));
+      throw _FunctionsFailure(
+        _mapError(error['code'] as String?, service: service, path: path),
+      );
     }
     if (envelope['success'] != true) {
       throw const _FunctionsFailure(FinanceFailure.syncRejected);
@@ -817,17 +992,30 @@ class FunctionsFinanceApi {
     _ => throw const FormatException('Invalid budget period from Functions.'),
   };
 
-  FinanceFailure _mapError(String? code) => switch (code) {
-    'ACCOUNT_IN_USE' => FinanceFailure.accountInUse,
-    'CATEGORY_IN_USE' => FinanceFailure.categoryInUse,
-    'BUDGET_IN_USE' => FinanceFailure.budgetInUse,
-    'DUPLICATE_CATEGORY' ||
-    'CATEGORY_EXISTS' => FinanceFailure.duplicateCategory,
-    'DUPLICATE_BUDGET' || 'BUDGET_EXISTS' => FinanceFailure.duplicateBudget,
-    'ACCOUNT_NOT_FOUND' ||
-    'CATEGORY_NOT_FOUND' => FinanceFailure.invalidTransaction,
-    _ => FinanceFailure.syncRejected,
-  };
+  FinanceFailure _mapError(
+    String? code, {
+    required String service,
+    required String path,
+  }) {
+    if ((code == 'ACCOUNT_NOT_FOUND' || code == 'CATEGORY_NOT_FOUND') &&
+        path == 'transactions') {
+      return FinanceFailure.invalidTransactionReferences;
+    }
+    if (code == 'CATEGORY_NOT_FOUND' && service == 'budgets') {
+      return FinanceFailure.invalidBudget;
+    }
+    return switch (code) {
+      'ACCOUNT_IN_USE' => FinanceFailure.accountInUse,
+      'ACCOUNT_HAS_TRANSACTIONS' => FinanceFailure.accountInUse,
+      'CATEGORY_IN_USE' => FinanceFailure.categoryInUse,
+      'BUDGET_IN_USE' => FinanceFailure.budgetInUse,
+      'DUPLICATE_CATEGORY' ||
+      'CATEGORY_EXISTS' => FinanceFailure.duplicateCategory,
+      'DUPLICATE_BUDGET' || 'BUDGET_EXISTS' => FinanceFailure.duplicateBudget,
+      'CATEGORY_TYPE_MISMATCH' => FinanceFailure.invalidTransaction,
+      _ => FinanceFailure.syncRejected,
+    };
+  }
 }
 
 class _FinanceAccountIdReconciliation {
