@@ -102,6 +102,7 @@
   "invalidAccount": "Check the account details.",
   "invalidCategory": "Enter a category name.",
   "invalidTransaction": "Check the transaction details.",
+  "transactionReferencesUnavailable": "The selected account or category is no longer available. Refresh the screen and choose it again.",
   "invalidBudget": "Check the budget details.",
   "financeStorageError": "The finance data could not be saved securely.",
   "financeDataError": "Saved data could not be read. It was not changed.",

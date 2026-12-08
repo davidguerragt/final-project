@@ -32,11 +32,13 @@ class SecureFinanceRepository implements FinanceRepository {
   SecureFinanceRepository({
     required String userId,
     required FinanceKeyValueStore store,
+    this.normalizeLegacyIdsForBackend = false,
   }) : _key = 'optio_finance_v1_$userId',
        _store = store;
 
   final String _key;
   final FinanceKeyValueStore _store;
+  final bool normalizeLegacyIdsForBackend;
   Future<void> _writeTail = Future<void>.value();
 
   Future<FinanceResult<FinanceCacheState>> loadCacheState() async {
@@ -190,7 +192,7 @@ class SecureFinanceRepository implements FinanceRepository {
         (item) => item.id == transaction.categoryId,
       );
       if (!hasAccount || !hasCategory) {
-        return const Left(FinanceFailure.invalidTransaction);
+        return const Left(FinanceFailure.invalidTransactionReferences);
       }
 
       final transactions = [
@@ -333,6 +335,17 @@ class SecureFinanceRepository implements FinanceRepository {
         : baselineJson is Map<String, Object?>
         ? FinanceSnapshot.fromStoredJson(baselineJson)
         : throw const FormatException('Invalid finance sync baseline.');
+    if (normalizeLegacyIdsForBackend &&
+        (_hasInvalidEntityIds(snapshot) ||
+            (baseline != null && _hasInvalidEntityIds(baseline)) ||
+            _hasUnambiguousLegacyReferences(snapshot))) {
+      final migrated = _repairUnambiguousLegacyReferences(
+        _migrateLegacyIds(snapshot),
+      );
+      final state = FinanceCacheState(migrated, null);
+      await _writeCacheState(state);
+      return state;
+    }
     return FinanceCacheState(snapshot, baseline);
   }
 
@@ -379,6 +392,61 @@ class SecureFinanceRepository implements FinanceRepository {
             (item) => item.copyWith(
               id: normalize(item.id),
               categoryId: categoryIds[item.categoryId] ?? item.categoryId,
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  bool _hasInvalidEntityIds(FinanceSnapshot snapshot) {
+    return snapshot.accounts.any((item) => !isFinanceId(item.id)) ||
+        snapshot.categories.any((item) => !isFinanceId(item.id)) ||
+        snapshot.transactions.any((item) => !isFinanceId(item.id)) ||
+        snapshot.budgets.any((item) => !isFinanceId(item.id));
+  }
+
+  bool _hasUnambiguousLegacyReferences(FinanceSnapshot snapshot) {
+    final hasOneAccount = snapshot.accounts.length == 1;
+    final hasOneCategory = snapshot.categories.length == 1;
+    return snapshot.transactions.any(
+          (item) =>
+              (!isFinanceId(item.accountId) && hasOneAccount) ||
+              (!isFinanceId(item.categoryId) && hasOneCategory),
+        ) ||
+        snapshot.budgets.any(
+          (item) => !isFinanceId(item.categoryId) && hasOneCategory,
+        );
+  }
+
+  FinanceSnapshot _repairUnambiguousLegacyReferences(FinanceSnapshot snapshot) {
+    final accounts = snapshot.accounts
+        .where((item) => isFinanceId(item.id))
+        .toList();
+    final categories = snapshot.categories
+        .where((item) => isFinanceId(item.id))
+        .toList();
+    final accountId = accounts.length == 1 ? accounts.single.id : null;
+    final categoryId = categories.length == 1 ? categories.single.id : null;
+
+    return snapshot.copyWith(
+      transactions: snapshot.transactions
+          .map(
+            (item) => item.copyWith(
+              accountId: !isFinanceId(item.accountId) && accountId != null
+                  ? accountId
+                  : item.accountId,
+              categoryId: !isFinanceId(item.categoryId) && categoryId != null
+                  ? categoryId
+                  : item.categoryId,
+            ),
+          )
+          .toList(),
+      budgets: snapshot.budgets
+          .map(
+            (item) => item.copyWith(
+              categoryId: !isFinanceId(item.categoryId) && categoryId != null
+                  ? categoryId
+                  : item.categoryId,
             ),
           )
           .toList(),

@@ -710,6 +710,12 @@ abstract class AppLocalizations {
   /// **'Revisa los datos de la transacción.'**
   String get invalidTransaction;
 
+  /// No description provided for @transactionReferencesUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'La cuenta o categoría seleccionada ya no está disponible. Actualiza la pantalla y vuelve a elegirla.'**
+  String get transactionReferencesUnavailable;
+
   /// No description provided for @invalidBudget.
   ///
   /// In es, this message translates to:

@@ -239,9 +239,7 @@ class _CategoryEditorState extends State<_CategoryEditor> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _descriptionController,
-              decoration: InputDecoration(
-                labelText: localizations.description,
-              ),
+              decoration: InputDecoration(labelText: localizations.description),
               textCapitalization: TextCapitalization.sentences,
               maxLines: 3,
               maxLength: 200,
@@ -316,9 +314,20 @@ class _TransactionEditorState extends State<_TransactionEditor> {
     _descriptionController = TextEditingController(
       text: transaction?.description ?? '',
     );
-    _accountId = transaction?.accountId ?? _firstAccountId(widget.accounts);
+    _accountId =
+        transaction != null &&
+            widget.accounts.any(
+              (account) => account.id == transaction.accountId,
+            )
+        ? transaction.accountId
+        : _firstAccountId(widget.accounts);
     _categoryId =
-        transaction?.categoryId ?? _firstCategoryId(widget.categories);
+        transaction != null &&
+            widget.categories.any(
+              (category) => category.id == transaction.categoryId,
+            )
+        ? transaction.categoryId
+        : _firstCategoryId(widget.categories);
     _type = transaction?.type ?? FinanceTransactionType.expense;
     _date = transaction?.date ?? DateTime.now();
   }
@@ -508,7 +517,12 @@ class _BudgetEditorState extends State<_BudgetEditor> {
           : (widget.budget!.limitMinorUnits / 100).toStringAsFixed(2),
     );
     _categoryId =
-        widget.budget?.categoryId ?? _firstCategoryId(widget.categories);
+        widget.budget != null &&
+            widget.categories.any(
+              (category) => category.id == widget.budget!.categoryId,
+            )
+        ? widget.budget!.categoryId
+        : _firstCategoryId(widget.categories);
     _period = widget.budget?.period ?? FinanceBudgetPeriod.monthly;
   }
 
@@ -569,9 +583,7 @@ class _BudgetEditorState extends State<_BudgetEditor> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _amountController,
-              decoration: InputDecoration(
-                labelText: localizations.budgetLimit,
-              ),
+              decoration: InputDecoration(labelText: localizations.budgetLimit),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),

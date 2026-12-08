@@ -330,6 +330,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get invalidTransaction => 'Revisa los datos de la transacción.';
 
   @override
+  String get transactionReferencesUnavailable =>
+      'La cuenta o categoría seleccionada ya no está disponible. Actualiza la pantalla y vuelve a elegirla.';
+
+  @override
   String get invalidBudget => 'Revisa los datos del presupuesto.';
 
   @override

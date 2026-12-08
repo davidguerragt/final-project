@@ -26,13 +26,13 @@ FinanceRepository financeRepository(Ref ref) {
     throw StateError('Finance data requires an authenticated user.');
   }
 
+  final useBackend = FirebaseBootstrap.isInitialized;
   final cache = SecureFinanceRepository(
     userId: user.id,
     store: ref.watch(financeKeyValueStoreProvider),
+    normalizeLegacyIdsForBackend: useBackend,
   );
-  if (!FirebaseBootstrap.isInitialized) {
-    return cache;
-  }
+  if (!useBackend) return cache;
 
   final client = http.Client();
   ref.onDispose(client.close);
@@ -128,7 +128,8 @@ class FinanceController extends _$FinanceController {
         (failure) {
           if (failure == FinanceFailure.syncPending ||
               failure == FinanceFailure.syncRejected ||
-              failure == FinanceFailure.authenticationRequired) {
+              failure == FinanceFailure.authenticationRequired ||
+              failure == FinanceFailure.invalidTransactionReferences) {
             ref.invalidate(financeSnapshotProvider);
           }
           return failure;

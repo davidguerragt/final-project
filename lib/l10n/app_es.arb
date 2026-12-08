@@ -102,6 +102,7 @@
   "invalidAccount": "Revisa los datos de la cuenta.",
   "invalidCategory": "Ingresa un nombre de categoría.",
   "invalidTransaction": "Revisa los datos de la transacción.",
+  "transactionReferencesUnavailable": "La cuenta o categoría seleccionada ya no está disponible. Actualiza la pantalla y vuelve a elegirla.",
   "invalidBudget": "Revisa los datos del presupuesto.",
   "financeStorageError": "No se pudieron guardar los datos financieros de forma segura.",
   "financeDataError": "Los datos guardados no se pudieron leer. No se modificaron.",

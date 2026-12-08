@@ -31,6 +31,8 @@ String financeFailureMessage(BuildContext context, FinanceFailure failure) {
     FinanceFailure.invalidAccount => localizations.invalidAccount,
     FinanceFailure.invalidCategory => localizations.invalidCategory,
     FinanceFailure.invalidTransaction => localizations.invalidTransaction,
+    FinanceFailure.invalidTransactionReferences =>
+      localizations.transactionReferencesUnavailable,
     FinanceFailure.invalidBudget => localizations.invalidBudget,
     FinanceFailure.duplicateCategory => localizations.duplicateCategory,
     FinanceFailure.duplicateBudget => localizations.duplicateBudget,

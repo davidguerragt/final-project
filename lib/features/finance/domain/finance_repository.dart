@@ -6,6 +6,7 @@ enum FinanceFailure {
   invalidAccount,
   invalidCategory,
   invalidTransaction,
+  invalidTransactionReferences,
   invalidBudget,
   duplicateCategory,
   duplicateBudget,

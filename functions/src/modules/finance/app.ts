@@ -445,6 +445,7 @@ async function validateTransactionReferences(
   input: {
     accountId: string;
     categoryId: string;
+    type: 'INCOME' | 'EXPENSE';
   },
 ): Promise<void> {
   const [accountData, categoryData] = await Promise.all([
@@ -458,6 +459,13 @@ async function validateTransactionReferences(
   }
   if (category === undefined || category === null || category.userId !== userId) {
     throw new ApiError(404, 'CATEGORY_NOT_FOUND', 'The category was not found.');
+  }
+  if (category.type !== 'BOTH' && category.type !== input.type) {
+    throw new ApiError(
+      400,
+      'CATEGORY_TYPE_MISMATCH',
+      'The category does not support this transaction type.',
+    );
   }
 }
 

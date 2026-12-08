@@ -327,6 +327,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get invalidTransaction => 'Check the transaction details.';
 
   @override
+  String get transactionReferencesUnavailable =>
+      'The selected account or category is no longer available. Refresh the screen and choose it again.';
+
+  @override
   String get invalidBudget => 'Check the budget details.';
 
   @override

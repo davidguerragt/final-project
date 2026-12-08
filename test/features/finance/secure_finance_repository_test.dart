@@ -201,6 +201,38 @@ void main() {
       expect((await repository.deleteBudget(budget.id)).isRight(), isTrue);
     });
 
+    test(
+      'rejects transactions whose account or category is unavailable',
+      () async {
+        final repository = SecureFinanceRepository(
+          userId: 'user-1',
+          store: store,
+        );
+        final transaction = FinanceTransaction(
+          id: 'a0f4e3e1-9c2a-4daf-a3b6-ae0c47e13f85',
+          accountId: 'missing-account',
+          categoryId: 'missing-category',
+          type: FinanceTransactionType.expense,
+          amountMinorUnits: 100,
+          date: DateTime.utc(2026, 12, 1),
+        );
+
+        final result = await repository.saveTransaction(transaction);
+
+        expect(
+          result.fold((failure) => failure, (_) => null),
+          FinanceFailure.invalidTransactionReferences,
+        );
+        expect(
+          (await repository.load()).fold(
+            (failure) => fail('Unexpected repository failure: $failure'),
+            (snapshot) => snapshot.transactions,
+          ),
+          isEmpty,
+        );
+      },
+    );
+
     test('serializes concurrent writes without losing records', () async {
       await Future.wait([
         repository.saveCategory(
@@ -288,6 +320,66 @@ void main() {
         state.snapshot.categories.single.id,
       );
     });
+
+    test(
+      'repairs stale references in the current cache format when unique',
+      () async {
+        const accountId = 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2';
+        const categoryId = '687fad1a-0f7d-471c-b386-9a7d27b69f83';
+        final snapshot = FinanceSnapshot(
+          accounts: const [
+            FinanceAccount(
+              id: accountId,
+              name: 'Cash',
+              type: FinanceAccountType.cash,
+              initialBalanceMinorUnits: 0,
+            ),
+          ],
+          categories: const [
+            FinanceCategory(id: categoryId, name: 'Food', description: ''),
+          ],
+          transactions: [
+            FinanceTransaction(
+              id: 'a0f4e3e1-9c2a-4daf-a3b6-ae0c47e13f85',
+              accountId: 'legacy-account',
+              categoryId: 'legacy-category',
+              type: FinanceTransactionType.expense,
+              amountMinorUnits: 100,
+              date: DateTime.utc(2026, 12, 1),
+            ),
+          ],
+          budgets: const [
+            FinanceBudget(
+              id: 'f8a916a0-e791-405d-837c-4c73310a64c4',
+              categoryId: 'legacy-category',
+              limitMinorUnits: 1000,
+              period: FinanceBudgetPeriod.monthly,
+            ),
+          ],
+        );
+        store.values['optio_finance_v1_user-1'] = jsonEncode({
+          'schemaVersion': 2,
+          'snapshot': snapshot.toJson(),
+          'baseline': snapshot.toJson(),
+        });
+        final backendRepository = SecureFinanceRepository(
+          userId: 'user-1',
+          store: store,
+          normalizeLegacyIdsForBackend: true,
+        );
+
+        final result = await backendRepository.loadCacheState();
+        final state = result.fold(
+          (failure) => fail('Unexpected cache failure: $failure'),
+          (value) => value,
+        );
+
+        expect(state.baseline, isNull);
+        expect(state.snapshot.transactions.single.accountId, accountId);
+        expect(state.snapshot.transactions.single.categoryId, categoryId);
+        expect(state.snapshot.budgets.single.categoryId, categoryId);
+      },
+    );
   });
 
   test('budget summary counts only current-period expenses', () {

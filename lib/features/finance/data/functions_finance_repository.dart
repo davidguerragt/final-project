@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:http/http.dart' as http;
 
+import '../domain/finance_id.dart';
 import '../domain/finance_models.dart';
 import '../domain/finance_repository.dart';
 import 'secure_finance_repository.dart';
@@ -47,6 +49,7 @@ class FunctionsFinanceRepository implements FinanceRepository {
     } on _FunctionsFailure catch (error) {
       if ((error.failure == FinanceFailure.backendUnavailable ||
               error.failure == FinanceFailure.authenticationRequired ||
+              error.failure == FinanceFailure.syncPending ||
               error.failure == FinanceFailure.syncRejected) &&
           _hasCachedData(cacheState)) {
         return Right(cacheState.snapshot);
@@ -127,10 +130,19 @@ class FunctionsFinanceRepository implements FinanceRepository {
 
   Future<FinanceSnapshot> _synchronize(FinanceCacheState state) async {
     final remote = await _api.load();
-    final desired = state.baseline == null
-        ? _mergeInitial(state.snapshot, remote)
-        : _mergeChanges(state.baseline!, state.snapshot, remote);
-    await _pushChanges(desired, remote);
+    final accountReconciliation = _reconcileAccountIds(state, remote);
+    final reconciled = _reconcileCategoryIds(
+      accountReconciliation.state,
+      remote,
+    );
+    final desired = reconciled.baseline == null
+        ? _mergeInitial(reconciled.snapshot, remote)
+        : _mergeChanges(reconciled.baseline!, reconciled.snapshot, remote);
+    await _pushChanges(
+      desired,
+      remote,
+      unresolvedAccountIds: accountReconciliation.unresolvedIds,
+    );
     final latestResult = await _cache.loadCacheState();
     final latest = latestResult.fold<FinanceCacheState?>(
       (_) => null,
@@ -163,25 +175,74 @@ class FunctionsFinanceRepository implements FinanceRepository {
 
   Future<void> _pushChanges(
     FinanceSnapshot desired,
-    FinanceSnapshot remote,
-  ) async {
+    FinanceSnapshot remote, {
+    required Set<String> unresolvedAccountIds,
+  }) async {
+    var hasInvalidIds = false;
+    var skippedTransactionIds = 0;
+    var skippedTransactionAccounts = 0;
+    var skippedTransactionCategories = 0;
+    var skippedBudgetIds = 0;
+    var skippedBudgetCategories = 0;
     for (final value in desired.accounts) {
       if (!_containsEqual(remote.accounts, value, (item) => item.id)) {
+        if (unresolvedAccountIds.contains(value.id)) {
+          hasInvalidIds = true;
+          continue;
+        }
+        if (!isFinanceId(value.id)) {
+          hasInvalidIds = true;
+          continue;
+        }
         await _api.upsertAccount(value);
       }
     }
     for (final value in desired.categories) {
       if (!_containsEqual(remote.categories, value, (item) => item.id)) {
+        if (!isFinanceId(value.id)) {
+          hasInvalidIds = true;
+          continue;
+        }
         await _api.upsertCategory(value);
       }
     }
     for (final value in desired.transactions) {
       if (!_containsEqual(remote.transactions, value, (item) => item.id)) {
+        if (!isFinanceId(value.id)) {
+          hasInvalidIds = true;
+          skippedTransactionIds++;
+          continue;
+        }
+        if (!isFinanceId(value.accountId)) {
+          hasInvalidIds = true;
+          skippedTransactionAccounts++;
+          continue;
+        }
+        if (unresolvedAccountIds.contains(value.accountId)) {
+          hasInvalidIds = true;
+          skippedTransactionAccounts++;
+          continue;
+        }
+        if (!isFinanceId(value.categoryId)) {
+          hasInvalidIds = true;
+          skippedTransactionCategories++;
+          continue;
+        }
         await _api.upsertTransaction(value);
       }
     }
     for (final value in desired.budgets) {
       if (!_containsEqual(remote.budgets, value, (item) => item.id)) {
+        if (!isFinanceId(value.id)) {
+          hasInvalidIds = true;
+          skippedBudgetIds++;
+          continue;
+        }
+        if (!isFinanceId(value.categoryId)) {
+          hasInvalidIds = true;
+          skippedBudgetCategories++;
+          continue;
+        }
         await _api.upsertBudget(value);
       }
     }
@@ -205,6 +266,26 @@ class FunctionsFinanceRepository implements FinanceRepository {
       if (!desired.categories.any((item) => item.id == value.id)) {
         await _api.delete('finance', 'categories', value.id);
       }
+    }
+
+    if (kDebugMode) {
+      debugPrint(
+        'Finance sync writes: desiredAccounts=${desired.accounts.length}, '
+        'remoteAccounts=${remote.accounts.length}, '
+        'unresolvedAccountIds=${unresolvedAccountIds.length}, '
+        'desiredTransactions=${desired.transactions.length}, '
+        'remoteTransactions=${remote.transactions.length}, '
+        'skippedTransactionIds=$skippedTransactionIds, '
+        'skippedTransactionAccounts=$skippedTransactionAccounts, '
+        'skippedTransactionCategories=$skippedTransactionCategories, '
+        'desiredBudgets=${desired.budgets.length}, remoteBudgets=${remote.budgets.length}, '
+        'skippedBudgetIds=$skippedBudgetIds, '
+        'skippedBudgetCategories=$skippedBudgetCategories',
+      );
+    }
+
+    if (hasInvalidIds) {
+      throw const _FunctionsFailure(FinanceFailure.syncPending);
     }
   }
 
@@ -245,6 +326,186 @@ class FunctionsFinanceRepository implements FinanceRepository {
       ),
     );
   }
+
+  _FinanceAccountIdReconciliation _reconcileAccountIds(
+    FinanceCacheState state,
+    FinanceSnapshot remote,
+  ) {
+    final remoteIds = remote.accounts.map((item) => item.id).toSet();
+    final remoteByIdentity = _groupAccountsByIdentity(remote.accounts);
+    final snapshotByIdentity = _groupAccountsByIdentity(
+      state.snapshot.accounts,
+    );
+    final baselineByIdentity = _groupAccountsByIdentity(
+      state.baseline?.accounts ?? const [],
+    );
+    final idMap = <String, String>{};
+    final unresolvedIds = <String>{};
+
+    for (final entry in snapshotByIdentity.entries) {
+      final remoteMatches = remoteByIdentity[entry.key] ?? [];
+      final baselineMatches = baselineByIdentity[entry.key] ?? [];
+      if (remoteMatches.length == 1 &&
+          entry.value.length == 1 &&
+          baselineMatches.length <= 1) {
+        final remoteId = remoteMatches.single.id;
+        final localId = entry.value.single.id;
+        if (localId != remoteId && !remoteIds.contains(localId)) {
+          idMap[localId] = remoteId;
+        }
+        if (baselineMatches.length == 1 &&
+            baselineMatches.single.id != remoteId &&
+            !remoteIds.contains(baselineMatches.single.id)) {
+          idMap[baselineMatches.single.id] = remoteId;
+        }
+      } else if (remoteMatches.isNotEmpty) {
+        for (final account in entry.value) {
+          if (!remoteIds.contains(account.id)) unresolvedIds.add(account.id);
+        }
+      }
+    }
+
+    for (final entry in baselineByIdentity.entries) {
+      if (snapshotByIdentity.containsKey(entry.key)) continue;
+      final remoteMatches = remoteByIdentity[entry.key] ?? [];
+      if (remoteMatches.length == 1 && entry.value.length == 1) {
+        final baselineId = entry.value.single.id;
+        final remoteId = remoteMatches.single.id;
+        if (baselineId != remoteId && !remoteIds.contains(baselineId)) {
+          idMap[baselineId] = remoteId;
+        }
+      }
+    }
+
+    if (kDebugMode) {
+      debugPrint(
+        'Finance account reconciliation: local=${state.snapshot.accounts.length}, '
+        'baseline=${state.baseline?.accounts.length ?? 0}, '
+        'remote=${remote.accounts.length}, remapped=${idMap.length}, '
+        'unresolved=${unresolvedIds.length}',
+      );
+    }
+    if (idMap.isEmpty) {
+      return _FinanceAccountIdReconciliation(state, unresolvedIds);
+    }
+
+    FinanceSnapshot remap(FinanceSnapshot snapshot) {
+      return snapshot.copyWith(
+        accounts: snapshot.accounts
+            .map(
+              (account) =>
+                  account.copyWith(id: idMap[account.id] ?? account.id),
+            )
+            .toList(),
+        transactions: snapshot.transactions
+            .map(
+              (transaction) => transaction.copyWith(
+                accountId:
+                    idMap[transaction.accountId] ?? transaction.accountId,
+              ),
+            )
+            .toList(),
+      );
+    }
+
+    return _FinanceAccountIdReconciliation(
+      FinanceCacheState(
+        remap(state.snapshot),
+        state.baseline == null ? null : remap(state.baseline!),
+      ),
+      unresolvedIds,
+    );
+  }
+
+  Map<String, List<FinanceAccount>> _groupAccountsByIdentity(
+    List<FinanceAccount> accounts,
+  ) {
+    final grouped = <String, List<FinanceAccount>>{};
+    for (final account in accounts) {
+      final identity = jsonEncode([
+        account.name.trim(),
+        account.type.name,
+        account.bankName?.trim(),
+      ]);
+      grouped.putIfAbsent(identity, () => []).add(account);
+    }
+    return grouped;
+  }
+
+  FinanceCacheState _reconcileCategoryIds(
+    FinanceCacheState state,
+    FinanceSnapshot remote,
+  ) {
+    final remoteIds = remote.categories.map((item) => item.id).toSet();
+    final remoteByName = <String, List<FinanceCategory>>{};
+    for (final category in remote.categories) {
+      final key = _categoryNameKey(category.name);
+      remoteByName.putIfAbsent(key, () => []).add(category);
+    }
+
+    final idMap = <String, String>{};
+    var uniqueNameMatches = 0;
+    var ambiguousNameMatches = 0;
+    void mapMatchingCategories(Iterable<FinanceCategory> categories) {
+      for (final category in categories) {
+        final matches = remoteByName[_categoryNameKey(category.name)] ?? [];
+        if (matches.length == 1) {
+          uniqueNameMatches++;
+        } else if (matches.length > 1) {
+          ambiguousNameMatches++;
+        }
+        if (remoteIds.contains(category.id) || idMap.containsKey(category.id)) {
+          continue;
+        }
+        if (matches.length == 1) idMap[category.id] = matches.single.id;
+      }
+    }
+
+    mapMatchingCategories(state.baseline?.categories ?? const []);
+    mapMatchingCategories(state.snapshot.categories);
+    if (kDebugMode) {
+      debugPrint(
+        'Finance category reconciliation: local=${state.snapshot.categories.length}, '
+        'baseline=${state.baseline?.categories.length ?? 0}, '
+        'remote=${remote.categories.length}, uniqueMatches=$uniqueNameMatches, '
+        'ambiguousMatches=$ambiguousNameMatches, remapped=${idMap.length}',
+      );
+    }
+    if (idMap.isEmpty) return state;
+
+    FinanceSnapshot remap(FinanceSnapshot snapshot) {
+      return snapshot.copyWith(
+        categories: snapshot.categories
+            .map(
+              (category) =>
+                  category.copyWith(id: idMap[category.id] ?? category.id),
+            )
+            .toList(),
+        transactions: snapshot.transactions
+            .map(
+              (transaction) => transaction.copyWith(
+                categoryId:
+                    idMap[transaction.categoryId] ?? transaction.categoryId,
+              ),
+            )
+            .toList(),
+        budgets: snapshot.budgets
+            .map(
+              (budget) => budget.copyWith(
+                categoryId: idMap[budget.categoryId] ?? budget.categoryId,
+              ),
+            )
+            .toList(),
+      );
+    }
+
+    return FinanceCacheState(
+      remap(state.snapshot),
+      state.baseline == null ? null : remap(state.baseline!),
+    );
+  }
+
+  String _categoryNameKey(String name) => name.trim().toLowerCase();
 
   FinanceSnapshot _mergeById(FinanceSnapshot first, FinanceSnapshot second) {
     return FinanceSnapshot(
@@ -462,6 +723,12 @@ class FunctionsFinanceApi {
     final envelope = _object(decoded);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final error = _object(envelope['error']);
+      if (kDebugMode) {
+        debugPrint(
+          'Finance API rejected $method $service/${path.split('/').first}: '
+          'status=${response.statusCode}, code=${error['code'] ?? 'unknown'}',
+        );
+      }
       throw _FunctionsFailure(_mapError(error['code'] as String?));
     }
     if (envelope['success'] != true) {
@@ -561,6 +828,13 @@ class FunctionsFinanceApi {
     'CATEGORY_NOT_FOUND' => FinanceFailure.invalidTransaction,
     _ => FinanceFailure.syncRejected,
   };
+}
+
+class _FinanceAccountIdReconciliation {
+  const _FinanceAccountIdReconciliation(this.state, this.unresolvedIds);
+
+  final FinanceCacheState state;
+  final Set<String> unresolvedIds;
 }
 
 class _FunctionsFailure implements Exception {
