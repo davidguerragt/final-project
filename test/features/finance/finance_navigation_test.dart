@@ -11,6 +11,88 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'saves a transaction after refreshing stale account and category IDs',
+    (tester) async {
+      final store = _MemoryFinanceStore();
+      final repository = SecureFinanceRepository(
+        userId: 'user-id',
+        store: store,
+      );
+      const oldAccount = FinanceAccount(
+        id: 'cash-old',
+        name: 'Cash',
+        type: FinanceAccountType.cash,
+        initialBalanceMinorUnits: 0,
+      );
+      const oldCategory = FinanceCategory(
+        id: 'food-old',
+        name: 'Food',
+        description: '',
+      );
+      expect((await repository.saveAccount(oldAccount)).isRight(), isTrue);
+      expect((await repository.saveCategory(oldCategory)).isRight(), isTrue);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(
+              const _FakeAuthRepository(),
+            ),
+            financeRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: const FinalProjectApp(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byIcon(Icons.receipt_long_outlined),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create transaction'));
+      await tester.pumpAndSettle();
+
+      expect((await repository.deleteAccount(oldAccount.id)).isRight(), isTrue);
+      expect(
+        (await repository.deleteCategory(oldCategory.id)).isRight(),
+        isTrue,
+      );
+      const currentAccount = FinanceAccount(
+        id: 'cash-current',
+        name: 'Cash',
+        type: FinanceAccountType.cash,
+        initialBalanceMinorUnits: 0,
+      );
+      const currentCategory = FinanceCategory(
+        id: 'food-current',
+        name: 'Food',
+        description: '',
+      );
+      expect((await repository.saveAccount(currentAccount)).isRight(), isTrue);
+      expect(
+        (await repository.saveCategory(currentCategory)).isRight(),
+        isTrue,
+      );
+
+      await tester.enterText(find.byType(TextFormField).first, '25.50');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      final saved = await repository.load();
+      final transaction = saved.fold(
+        (failure) => fail('Unexpected repository failure: $failure'),
+        (snapshot) => snapshot.transactions.single,
+      );
+      expect(transaction.accountId, currentAccount.id);
+      expect(transaction.categoryId, currentCategory.id);
+      expect(transaction.amountMinorUnits, 2550);
+    },
+  );
+
   testWidgets('auth forms fit when every field receives keyboard focus', (
     tester,
   ) async {

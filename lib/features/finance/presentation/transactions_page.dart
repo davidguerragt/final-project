@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../l10n/app_localizations_context.dart';
 import '../domain/finance_models.dart';
+import '../domain/finance_repository.dart';
 import 'finance_forms.dart';
 import 'finance_providers.dart';
 import 'finance_widgets.dart';
@@ -254,9 +255,29 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
       transaction: transaction,
     );
     if (updated == null || !context.mounted) return;
-    final failure = await ref
-        .read(financeControllerProvider.notifier)
-        .saveTransaction(updated);
+    final controller = ref.read(financeControllerProvider.notifier);
+    var failure = await controller.saveTransaction(updated);
+    if (!context.mounted) return;
+    if (failure == FinanceFailure.invalidTransactionReferences) {
+      FinanceSnapshot refreshed;
+      try {
+        refreshed = await ref.read(financeSnapshotProvider.future);
+      } on FinanceLoadException catch (error) {
+        if (context.mounted) showFinanceFailure(context, error.failure);
+        return;
+      }
+      if (!context.mounted) return;
+
+      final refreshedTransaction = _refreshTransactionReferences(
+        updated,
+        availableAccounts,
+        availableCategories,
+        refreshed,
+      );
+      if (refreshedTransaction != null) {
+        failure = await controller.saveTransaction(refreshedTransaction);
+      }
+    }
     if (context.mounted && failure != null) {
       showFinanceFailure(context, failure);
     }
@@ -274,6 +295,59 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
       showFinanceFailure(context, failure);
     }
   }
+}
+
+FinanceTransaction? _refreshTransactionReferences(
+  FinanceTransaction transaction,
+  List<FinanceAccount> previousAccounts,
+  List<FinanceCategory> previousCategories,
+  FinanceSnapshot refreshed,
+) {
+  final accountId = _resolveAccountId(
+    transaction.accountId,
+    previousAccounts,
+    refreshed.accounts,
+  );
+  final categoryId = _resolveCategoryId(
+    transaction.categoryId,
+    previousCategories,
+    refreshed.categories,
+  );
+  if (accountId == null || categoryId == null) return null;
+  return transaction.copyWith(accountId: accountId, categoryId: categoryId);
+}
+
+String? _resolveAccountId(
+  String selectedId,
+  List<FinanceAccount> previous,
+  List<FinanceAccount> current,
+) {
+  if (current.any((account) => account.id == selectedId)) return selectedId;
+  final selected = previous.where((account) => account.id == selectedId);
+  if (selected.length != 1) return null;
+  final account = selected.single;
+  final matches = current.where(
+    (candidate) =>
+        candidate.name.trim() == account.name.trim() &&
+        candidate.type == account.type &&
+        candidate.bankName?.trim() == account.bankName?.trim(),
+  );
+  return matches.length == 1 ? matches.single.id : null;
+}
+
+String? _resolveCategoryId(
+  String selectedId,
+  List<FinanceCategory> previous,
+  List<FinanceCategory> current,
+) {
+  if (current.any((category) => category.id == selectedId)) return selectedId;
+  final selected = previous.where((category) => category.id == selectedId);
+  if (selected.length != 1) return null;
+  final name = selected.single.name.trim().toLowerCase();
+  final matches = current.where(
+    (category) => category.name.trim().toLowerCase() == name,
+  );
+  return matches.length == 1 ? matches.single.id : null;
 }
 
 class _TransactionCard extends StatelessWidget {
