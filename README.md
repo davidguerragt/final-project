@@ -123,3 +123,9 @@ firebase deploy --only functions --project optio-77fd5
 
 Review the SQL Connect schema migration prompt before accepting it. Do not use
 `--force` to bypass the migration review.
+
+# MCP
+
+Ejecutar el siguiente comando para desplegar el servidor MCP a Firebase
+
+firebase deploy --only dataconnect --project optio-77fd5
