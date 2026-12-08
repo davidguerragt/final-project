@@ -102,7 +102,7 @@ final class FinanceRepositoryProvider
   }
 }
 
-String _$financeRepositoryHash() => r'ca810eaebcd057fa8b810ee189c1a870b4d72db1';
+String _$financeRepositoryHash() => r'5ff2ca62066995769c31f05b6ffcc51c6ba2597b';
 
 @ProviderFor(financeSyncPending)
 const financeSyncPendingProvider = FinanceSyncPendingProvider._();
@@ -138,44 +138,115 @@ final class FinanceSyncPendingProvider
 String _$financeSyncPendingHash() =>
     r'3f999375c05da8fd7a964c3a93d3b3e093f4df53';
 
-@ProviderFor(financeSnapshot)
-const financeSnapshotProvider = FinanceSnapshotProvider._();
+@ProviderFor(FinanceSnapshotLoader)
+const financeSnapshotLoaderProvider = FinanceSnapshotLoaderProvider._();
 
-final class FinanceSnapshotProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<FinanceSnapshot>,
-          FinanceSnapshot,
-          FutureOr<FinanceSnapshot>
-        >
-    with $FutureModifier<FinanceSnapshot>, $FutureProvider<FinanceSnapshot> {
-  const FinanceSnapshotProvider._()
+final class FinanceSnapshotLoaderProvider
+    extends $AsyncNotifierProvider<FinanceSnapshotLoader, FinanceSnapshot> {
+  const FinanceSnapshotLoaderProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'financeSnapshotProvider',
+        name: r'financeSnapshotLoaderProvider',
         isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$financeSnapshotHash();
+  String debugGetCreateSourceHash() => _$financeSnapshotLoaderHash();
 
   @$internal
   @override
-  $FutureProviderElement<FinanceSnapshot> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
+  FinanceSnapshotLoader create() => FinanceSnapshotLoader();
+}
 
+String _$financeSnapshotLoaderHash() =>
+    r'585430ec08a3d1645676c230ba015e89ecd15c72';
+
+abstract class _$FinanceSnapshotLoader extends $AsyncNotifier<FinanceSnapshot> {
+  FutureOr<FinanceSnapshot> build();
+  @$mustCallSuper
   @override
-  FutureOr<FinanceSnapshot> create(Ref ref) {
-    return financeSnapshot(ref);
+  void runBuild() {
+    final created = build();
+    final ref = this.ref as $Ref<AsyncValue<FinanceSnapshot>, FinanceSnapshot>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<FinanceSnapshot>, FinanceSnapshot>,
+              AsyncValue<FinanceSnapshot>,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
   }
 }
 
-String _$financeSnapshotHash() => r'c5eda6c4bf0fc2702061fba7526a320d0084a998';
+@ProviderFor(FinanceSnapshotRefresh)
+const financeSnapshotRefreshProvider = FinanceSnapshotRefreshProvider._();
+
+final class FinanceSnapshotRefreshProvider
+    extends
+        $NotifierProvider<
+          FinanceSnapshotRefresh,
+          FinanceSnapshotRefreshStatus
+        > {
+  const FinanceSnapshotRefreshProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'financeSnapshotRefreshProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$financeSnapshotRefreshHash();
+
+  @$internal
+  @override
+  FinanceSnapshotRefresh create() => FinanceSnapshotRefresh();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(FinanceSnapshotRefreshStatus value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<FinanceSnapshotRefreshStatus>(value),
+    );
+  }
+}
+
+String _$financeSnapshotRefreshHash() =>
+    r'4a1b76265fc6f519fec4b90d16501c8e8f06dc54';
+
+abstract class _$FinanceSnapshotRefresh
+    extends $Notifier<FinanceSnapshotRefreshStatus> {
+  FinanceSnapshotRefreshStatus build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final created = build();
+    final ref =
+        this.ref
+            as $Ref<FinanceSnapshotRefreshStatus, FinanceSnapshotRefreshStatus>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                FinanceSnapshotRefreshStatus,
+                FinanceSnapshotRefreshStatus
+              >,
+              FinanceSnapshotRefreshStatus,
+              Object?,
+              Object?
+            >;
+    element.handleValue(ref, created);
+  }
+}
 
 @ProviderFor(FinanceController)
 const financeControllerProvider = FinanceControllerProvider._();
@@ -209,7 +280,7 @@ final class FinanceControllerProvider
   }
 }
 
-String _$financeControllerHash() => r'4223c45375fc78a02cd24feafcc4c93cba61e030';
+String _$financeControllerHash() => r'eca5d4c1f5ff74c5c411c37aefd5291d076d0b83';
 
 abstract class _$FinanceController extends $Notifier<bool> {
   bool build();

@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-export const uuidSchema = z.string().uuid();
+export const uuidSchema = z.union([
+  z.string().uuid(),
+  z.string().regex(/^[0-9a-f]{32}$/i),
+]);
 export const positiveMinorUnitsSchema = z
   .number()
   .int()

@@ -16,24 +16,35 @@ class FunctionsFinanceRepository implements FinanceRepository {
   FunctionsFinanceRepository({
     required SecureFinanceRepository cache,
     required FunctionsFinanceApi api,
+    bool synchronizeLegacyCache = false,
   }) : _cache = cache,
-       _api = api;
+       _api = api,
+       _synchronizeLegacyCache = synchronizeLegacyCache;
 
   final SecureFinanceRepository _cache;
   final FunctionsFinanceApi _api;
-  Future<void>? _cloudOnlyPreparation;
-  bool _isCloudOnlyPrepared = false;
+  final bool _synchronizeLegacyCache;
+  Future<void>? _cachePreparation;
+  bool _isCachePrepared = false;
 
   Future<bool> hasPendingChanges() async {
     final result = await _cache.loadCacheState();
     return result.fold((_) => false, _hasPendingChanges);
   }
 
+  Future<FinanceResult<FinanceCacheState>> loadCachedState() async {
+    try {
+      return Right(await _readCacheState());
+    } on _FunctionsFailure catch (error) {
+      return Left(error.failure);
+    }
+  }
+
   @override
   Future<FinanceResult<FinanceSnapshot>> load() async {
     try {
-      await _prepareCloudOnly();
-      return Right(await _api.load());
+      await _prepareCache();
+      return Right(await _loadAndCacheRemoteSnapshot());
     } on _FunctionsFailure catch (error) {
       return Left(error.failure);
     } on http.ClientException {
@@ -169,14 +180,14 @@ class FunctionsFinanceRepository implements FinanceRepository {
     FinanceFailure? Function(FinanceSnapshot snapshot)? validate,
   }) async {
     try {
-      await _prepareCloudOnly();
+      await _prepareCache();
       if (validate != null) {
         final current = await _api.load();
         final failure = validate(current);
         if (failure != null) return Left(failure);
       }
       await operation();
-      return Right(await _api.load());
+      return Right(await _loadAndCacheRemoteSnapshot());
     } on _FunctionsFailure catch (error) {
       return Left(error.failure);
     } on http.ClientException {
@@ -188,22 +199,26 @@ class FunctionsFinanceRepository implements FinanceRepository {
     }
   }
 
-  Future<void> _prepareCloudOnly() async {
-    if (_isCloudOnlyPrepared) return;
-    final running = _cloudOnlyPreparation;
+  Future<void> _prepareCache() async {
+    if (_isCachePrepared) return;
+    if (!_synchronizeLegacyCache) {
+      _isCachePrepared = true;
+      return;
+    }
+    final running = _cachePreparation;
     if (running != null) return running;
 
-    final preparation = _migrateLocalData();
-    _cloudOnlyPreparation = preparation;
+    final preparation = _syncPendingCache();
+    _cachePreparation = preparation;
     try {
       await preparation;
-      _isCloudOnlyPrepared = true;
+      _isCachePrepared = true;
     } finally {
-      _cloudOnlyPreparation = null;
+      _cachePreparation = null;
     }
   }
 
-  Future<void> _migrateLocalData() async {
+  Future<void> _syncPendingCache() async {
     for (var attempt = 0; attempt < _maxCacheSyncAttempts; attempt++) {
       final state = await _readCacheState();
       if (_hasPendingChanges(state)) {
@@ -211,26 +226,33 @@ class FunctionsFinanceRepository implements FinanceRepository {
       }
 
       final current = await _readCacheState();
-      if (_hasPendingChanges(current)) continue;
-      if (_isEmpty(current.snapshot) &&
-          (current.baseline == null ||
-              current.baseline == FinanceSnapshot.empty)) {
-        return;
-      }
-
-      final result = await _cache.storeSyncedState(
-        FinanceSnapshot.empty,
-        FinanceSnapshot.empty,
-        expectedSnapshot: current.snapshot,
-        expectedBaseline: current.baseline,
-      );
-      final cleared = result.fold(
-        (failure) => throw _FunctionsFailure(failure),
-        (stored) => stored,
-      );
-      if (cleared) return;
+      if (!_hasPendingChanges(current)) return;
     }
     throw const _FunctionsFailure(FinanceFailure.syncPending);
+  }
+
+  Future<FinanceSnapshot> _loadAndCacheRemoteSnapshot() async {
+    final current = await _readCacheState();
+    final snapshot = await _api.load();
+    final result = await _cache.storeSyncedState(
+      snapshot,
+      snapshot,
+      expectedSnapshot: current.snapshot,
+      expectedBaseline: current.baseline,
+    );
+    result.fold(
+      (failure) {
+        if (kDebugMode) {
+          debugPrint('Finance cache refresh failed: ${failure.name}');
+        }
+      },
+      (stored) {
+        if (!stored && kDebugMode) {
+          debugPrint('Finance cache refresh skipped because it changed.');
+        }
+      },
+    );
+    return snapshot;
   }
 
   Future<FinanceCacheState> _readCacheState() async {
@@ -813,6 +835,7 @@ class FunctionsFinanceApi {
   }
 
   Future<void> upsertTransaction(FinanceTransaction transaction) async {
+    print('upsertTransaction: $transaction');
     await _request(
       'POST',
       'finance',

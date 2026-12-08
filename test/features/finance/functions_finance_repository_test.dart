@@ -49,7 +49,7 @@ void main() {
   });
 
   test(
-    'saves transactions remotely without persisting them in the cache',
+    'refreshes the cache from the server after saving a transaction',
     () async {
       const accountId = 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2';
       const categoryId = '687fad1a-0f7d-471c-b386-9a7d27b69f83';
@@ -120,10 +120,11 @@ void main() {
         result.fold((failure) => fail('Unexpected failure: $failure'), (
           snapshot,
         ) {
-          expect(snapshot.transactions, [transaction]);
+          expect(snapshot.transactions.single.id, transaction.id);
+          expect(snapshot.transactions.single.date, transaction.date.toLocal());
           return snapshot.transactions.single;
         }),
-        transaction,
+        transaction.copyWith(date: transaction.date.toLocal()),
       );
       expect(
         requests.any(
@@ -139,12 +140,153 @@ void main() {
           (failure) => fail('Unexpected cache failure: $failure'),
           (snapshot) => snapshot.transactions,
         ),
-        isEmpty,
+        [transaction.copyWith(date: transaction.date.toLocal())],
       );
+      final cacheState = (await cache.loadCacheState()).fold(
+        (failure) => fail('Unexpected cache failure: $failure'),
+        (state) => state,
+      );
+      expect(cacheState.baseline, cacheState.snapshot);
       expect(await repository.hasPendingChanges(), isFalse);
       client.close();
     },
   );
+
+  test('loads a cached snapshot without making a network request', () async {
+    const category = FinanceCategory(
+      id: '687fad1a-0f7d-471c-b386-9a7d27b69f83',
+      name: 'Food',
+      description: '',
+    );
+    final cache = SecureFinanceRepository(
+      userId: 'cache-first',
+      store: _MemoryFinanceStore(),
+    );
+    await cache.saveCategory(category);
+    final client = MockClient(
+      (_) async => throw StateError('A cached read must not use the network.'),
+    );
+    final repository = FunctionsFinanceRepository(
+      cache: cache,
+      api: FunctionsFinanceApi(
+        projectId: 'optio-77fd5',
+        getIdToken: () async => 'firebase-id-token',
+        client: client,
+      ),
+    );
+
+    final result = await repository.loadCachedState();
+
+    expect(
+      result.fold(
+        (failure) => fail('Unexpected cache failure: $failure'),
+        (state) => state.snapshot.categories,
+      ),
+      [category],
+    );
+    client.close();
+  });
+
+  test('legacy cache records do not block cloud-only finance writes', () async {
+    const accountId = 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2';
+    const categoryId = '687fad1a-0f7d-471c-b386-9a7d27b69f83';
+    final legacyTransaction = FinanceTransaction(
+      id: 'a0f4e3e1-9c2a-4daf-a3b6-ae0c47e13f85',
+      accountId: 'legacy-account',
+      categoryId: 'legacy-category',
+      type: FinanceTransactionType.expense,
+      amountMinorUnits: 100,
+      date: DateTime.utc(2026, 12, 1),
+    );
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      final data = switch (request.url.path) {
+        '/financeService/v1/accounts' => [
+          {
+            'id': accountId,
+            'name': 'Cash',
+            'type': 'CASH',
+            'initialBalanceMinor': 0,
+            'currencyCode': 'USD',
+            'bankName': null,
+          },
+        ],
+        '/financeService/v1/categories' => [
+          {'id': categoryId, 'name': 'Food', 'description': '', 'type': 'BOTH'},
+        ],
+        _ => <Object>[],
+      };
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': request.method == 'GET' ? data : <String, Object>{},
+        }),
+        request.method == 'GET' ? 200 : 201,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final store = _MemoryFinanceStore()
+      ..values['optio_finance_v1_cloud-only'] = jsonEncode({
+        'schemaVersion': 2,
+        'snapshot': FinanceSnapshot(transactions: [legacyTransaction]).toJson(),
+        'baseline': null,
+      });
+    final repository = FunctionsFinanceRepository(
+      cache: SecureFinanceRepository(userId: 'cloud-only', store: store),
+      api: FunctionsFinanceApi(
+        projectId: 'optio-77fd5',
+        getIdToken: () async => 'firebase-id-token',
+        client: client,
+      ),
+    );
+
+    final accountResult = await repository.saveAccount(
+      const FinanceAccount(
+        id: 'd1d4ab59-cdce-4b79-9a75-2f96e37814e2',
+        name: 'Emergency',
+        type: FinanceAccountType.cash,
+        initialBalanceMinorUnits: 0,
+      ),
+    );
+    final categoryResult = await repository.saveCategory(
+      const FinanceCategory(
+        id: 'e1d4ab59-cdce-4b79-9a75-2f96e37814e2',
+        name: 'Travel',
+        description: '',
+      ),
+    );
+    final transactionResult = await repository.saveTransaction(
+      FinanceTransaction(
+        id: 'f1d4ab59-cdce-4b79-9a75-2f96e37814e2',
+        accountId: accountId,
+        categoryId: categoryId,
+        type: FinanceTransactionType.expense,
+        amountMinorUnits: 100,
+        date: DateTime.utc(2026, 12, 2),
+      ),
+    );
+
+    expect(accountResult.isRight(), isTrue);
+    expect(categoryResult.isRight(), isTrue);
+    expect(transactionResult.isRight(), isTrue);
+    final writes = requests.where((request) => request.method == 'POST');
+    expect(writes.map((request) => request.url.path), [
+      '/financeService/v1/accounts',
+      '/financeService/v1/categories',
+      '/financeService/v1/transactions',
+    ]);
+    expect(
+      writes.any(
+        (request) =>
+            request.url.path == '/financeService/v1/transactions' &&
+            jsonDecode(request.body)['id'] == legacyTransaction.id,
+      ),
+      isFalse,
+    );
+    expect(await repository.hasPendingChanges(), isFalse);
+    client.close();
+  });
 
   test(
     'skips legacy transactions with invalid references but syncs valid data',
@@ -233,6 +375,7 @@ void main() {
           getIdToken: () async => 'firebase-id-token',
           client: client,
         ),
+        synchronizeLegacyCache: true,
       );
 
       final result = await repository.load();
@@ -327,6 +470,7 @@ void main() {
           getIdToken: () async => 'firebase-id-token',
           client: client,
         ),
+        synchronizeLegacyCache: true,
       );
 
       final result = await repository.load();
@@ -444,6 +588,7 @@ void main() {
           getIdToken: () async => 'firebase-id-token',
           client: client,
         ),
+        synchronizeLegacyCache: true,
       );
 
       final result = await repository.load();
@@ -712,6 +857,7 @@ void main() {
           getIdToken: () async => 'firebase-id-token',
           client: client,
         ),
+        synchronizeLegacyCache: true,
       );
 
       final result = await repository.load();
@@ -735,7 +881,7 @@ void main() {
   );
 
   test(
-    'stops startup migration when the local cache changes during cleanup',
+    'keeps the refreshed server snapshot in cache for the next startup',
     () async {
       const account = FinanceAccount(
         id: 'c0d4ab59-cdce-4b79-9a75-2f96e37814e2',
@@ -744,25 +890,34 @@ void main() {
         initialBalanceMinorUnits: 0,
       );
       final snapshot = FinanceSnapshot(accounts: const [account]);
-      final store = _ChangingFinanceStore(
-        jsonEncode({
+      final store = _MemoryFinanceStore()
+        ..values['optio_finance_v1_warm-cache'] = jsonEncode({
           'schemaVersion': 2,
           'snapshot': snapshot.toJson(),
           'baseline': snapshot.toJson(),
-        }),
-        jsonEncode({
-          'schemaVersion': 2,
-          'snapshot': FinanceSnapshot.empty.toJson(),
-          'baseline': null,
-        }),
-      );
-      final requests = <http.Request>[];
+        });
       final client = MockClient((request) async {
-        requests.add(request);
-        return http.Response('', 500);
+        final data = request.url.path == '/financeService/v1/accounts'
+            ? [
+                {
+                  'id': account.id,
+                  'name': account.name,
+                  'type': 'CASH',
+                  'initialBalanceMinor': 0,
+                  'currencyCode': 'USD',
+                  'bankName': null,
+                },
+              ]
+            : <Object>[];
+        return http.Response(
+          jsonEncode({'success': true, 'data': data}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
       });
+      final cache = SecureFinanceRepository(userId: 'warm-cache', store: store);
       final repository = FunctionsFinanceRepository(
-        cache: SecureFinanceRepository(userId: 'changing-cache', store: store),
+        cache: cache,
         api: FunctionsFinanceApi(
           projectId: 'optio-77fd5',
           getIdToken: () async => 'firebase-id-token',
@@ -772,18 +927,27 @@ void main() {
 
       final result = await repository.load();
 
+      expect(result.isRight(), isTrue);
       expect(
-        result.fold((failure) => failure, (_) => null),
-        FinanceFailure.syncPending,
+        (await cache.load()).fold(
+          (failure) => fail('Unexpected cache failure: $failure'),
+          (value) => value.accounts,
+        ),
+        [account],
       );
-      expect(store.readCount, 9);
-      expect(requests, isEmpty);
+      expect(
+        (await cache.loadCacheState()).fold(
+          (failure) => fail('Unexpected cache failure: $failure'),
+          (state) => state.baseline,
+        ),
+        snapshot,
+      );
       client.close();
     },
   );
 
   test(
-    'does not read local finance data when the backend is offline',
+    'returns the cache separately when the remote refresh is offline',
     () async {
       final store = _MemoryFinanceStore();
       final cache = SecureFinanceRepository(
@@ -814,6 +978,13 @@ void main() {
       expect(
         result.fold((failure) => failure, (_) => null),
         FinanceFailure.backendUnavailable,
+      );
+      expect(
+        (await repository.loadCachedState()).fold(
+          (failure) => fail('Unexpected cache failure: $failure'),
+          (state) => state.snapshot.categories.single.name,
+        ),
+        'Food',
       );
       expect(await repository.hasPendingChanges(), isTrue);
       client.close();
@@ -950,25 +1121,5 @@ class _MemoryFinanceStore implements FinanceKeyValueStore {
   @override
   Future<void> write(String key, String value) async {
     values[key] = value;
-  }
-}
-
-class _ChangingFinanceStore implements FinanceKeyValueStore {
-  _ChangingFinanceStore(this.stableValue, this.conflictingValue);
-
-  final String stableValue;
-  final String conflictingValue;
-  int readCount = 0;
-
-  @override
-  Future<String?> read(String key) async {
-    final value = readCount % 3 == 2 ? conflictingValue : stableValue;
-    readCount++;
-    return value;
-  }
-
-  @override
-  Future<void> write(String key, String value) {
-    throw StateError('The test cache should not be written.');
   }
 }

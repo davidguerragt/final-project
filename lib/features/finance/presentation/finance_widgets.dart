@@ -27,6 +27,7 @@ int? parsePositiveAmount(String value) {
 
 String financeFailureMessage(BuildContext context, FinanceFailure failure) {
   final localizations = context.l10n;
+  print('financeFailureMessage: $failure');
   return switch (failure) {
     FinanceFailure.invalidAccount => localizations.invalidAccount,
     FinanceFailure.invalidCategory => localizations.invalidCategory,
@@ -105,7 +106,7 @@ class FinanceScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final localizations = context.l10n;
-    final syncPending = ref.watch(financeSyncPendingProvider).value ?? false;
+    final snapshotRefresh = ref.watch(financeSnapshotRefreshProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
@@ -144,12 +145,16 @@ class FinanceScaffold extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          if (syncPending)
+          if (snapshotRefresh.isRefreshing)
+            const LinearProgressIndicator(minHeight: 2),
+          if (snapshotRefresh.failure != null)
             Container(
               width: double.infinity,
-              color: Theme.of(context).colorScheme.tertiaryContainer,
+              color: Theme.of(context).colorScheme.errorContainer,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Text(localizations.financeSyncPending),
+              child: Text(
+                financeFailureMessage(context, snapshotRefresh.failure!),
+              ),
             ),
           Expanded(child: body),
         ],

@@ -71,6 +71,38 @@ describe('finance REST routes', () => {
     await app.close();
   });
 
+  it('accepts compact Data Connect UUIDs for transaction references', async () => {
+    const accountId = '1c2f37d5612d4e45aa7330d9415e3926';
+    const categoryId = '8e2a315df3a94b3885fbb9264aa2576f';
+    sql.getAccount.mockResolvedValue({
+      data: { account: { userId: 'user-123' } },
+    });
+    sql.getCategory.mockResolvedValue({
+      data: { category: null },
+    });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/transactions',
+      headers: { authorization: 'Bearer valid-token' },
+      payload: {
+        accountId,
+        categoryId,
+        type: 'EXPENSE',
+        amountMinor: 1250,
+        date: '2025-01-01T12:00:00.000Z',
+      },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toMatchObject({
+      success: false,
+      error: { code: 'CATEGORY_NOT_FOUND' },
+    });
+    expect(sql.getAccount).toHaveBeenCalledWith(dc, { id: accountId });
+    expect(sql.getCategory).toHaveBeenCalledWith(dc, { id: categoryId });
+  });
+
   it('scopes transaction searches to the authenticated user and preserves filters', async () => {
     vi.mocked(dc.executeGraphqlRead).mockResolvedValue({
       data: {
